@@ -1,35 +1,39 @@
-// @ts-check
-import eslint from '@eslint/js';
-import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
-import globals from 'globals';
+import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
+import unicorn from 'eslint-plugin-unicorn';
+import unusedImports from 'eslint-plugin-unused-imports';
+import boundaries from 'eslint-plugin-boundaries';
 
 export default tseslint.config(
+  { ignores: ['dist'] },
   {
-    ignores: ['eslint.config.mjs'],
-  },
-  eslint.configs.recommended,
-  ...tseslint.configs.recommendedTypeChecked,
-  eslintPluginPrettierRecommended,
-  {
-    languageOptions: {
-      globals: {
-        ...globals.node,
-        ...globals.jest,
-      },
-      sourceType: 'commonjs',
-      parserOptions: {
-        projectService: true,
-        tsconfigRootDir: import.meta.dirname,
-      },
+    extends: [js.configs.recommended, ...tseslint.configs.recommended],
+    files: ['**/*.ts'],
+    plugins: {
+      unicorn,
+      'unused-imports': unusedImports,
+      boundaries,
     },
-  },
-  {
+    settings: {
+      'boundaries/elements': [
+        { type: 'common', pattern: 'src/common/**/*' },
+        { type: 'modules', pattern: 'src/modules/**/*' }
+      ]
+    },
     rules: {
-      '@typescript-eslint/no-explicit-any': 'off',
-      '@typescript-eslint/no-floating-promises': 'warn',
-      '@typescript-eslint/no-unsafe-argument': 'warn',
-      "prettier/prettier": ["error", { endOfLine: "auto" }],
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/no-magic-numbers': ['error', { ignore: [-1, 0, 1, 200, 400, 401, 403, 404, 500], ignoreArrayIndexes: true }],
+      'unicorn/filename-case': ['error', { case: 'kebabCase', ignore: ['main.ts', 'app.module.ts', 'app.controller.ts', 'app.service.ts', 'typeorm.config.ts', 'app.config.ts'] }],
+      'unused-imports/no-unused-imports': 'error',
+      'boundaries/element-types': [
+        'error',
+        {
+          default: 'allow',
+          rules: [
+            { from: 'common', disallow: ['modules'] }
+          ]
+        }
+      ]
     },
   },
 );

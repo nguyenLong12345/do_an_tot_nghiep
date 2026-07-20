@@ -1,0 +1,8 @@
+#!/bin/sh
+echo "Running Frontend pre-commit checks..."
+
+# Kiểm tra type
+npx tsc --noEmit
+
+# Chạy lint-staged
+npx lint-staged
