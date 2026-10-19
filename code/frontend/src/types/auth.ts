@@ -51,7 +51,7 @@ export interface ChangePasswordPayload {
 
 export interface CreateUserPayload {
   email: string;
-  password: string;
+  password?: string;
   fullName: string;
   phone?: string;
   role?: UserRole;

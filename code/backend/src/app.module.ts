@@ -12,6 +12,9 @@ import { MailModule } from './modules/mail/mail.module';
 import { ProjectsModule } from './modules/projects/projects.module';
 import { ProjectMembersModule } from './modules/project-members/project-members.module';
 import { TasksModule } from './modules/tasks/tasks.module';
+import { TaskCommentsModule } from './modules/task-comments/task-comments.module';
+import { DeadlineExtensionsModule } from './modules/deadline-extensions/deadline-extensions.module';
+import { EventsModule } from './modules/events/events.module';
 
 @Module({
   imports: [
@@ -26,6 +29,9 @@ import { TasksModule } from './modules/tasks/tasks.module';
     ProjectsModule,
     ProjectMembersModule,
     TasksModule,
+    TaskCommentsModule,
+    DeadlineExtensionsModule,
+    EventsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

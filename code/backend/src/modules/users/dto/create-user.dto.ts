@@ -18,16 +18,17 @@ export class CreateUserDto {
   @IsNotEmpty({ message: 'Email không được để trống' })
   email: string;
 
-  @ApiProperty({
-    example: 'Password@123',
-    description: 'Mật khẩu khởi tạo (tối thiểu 6 ký tự)',
+  @ApiPropertyOptional({
+    example: '123456',
+    default: '123456',
+    description: 'Mật khẩu khởi tạo (mặc định là 123456 nếu bỏ trống)',
   })
+  @IsOptional()
   @IsString({ message: 'Mật khẩu phải là chuỗi ký tự' })
   @MinLength(SYSTEM_CONSTANTS.MIN_PASSWORD_LENGTH, {
     message: 'Mật khẩu phải có tối thiểu 6 ký tự',
   })
-  @IsNotEmpty({ message: 'Mật khẩu không được để trống' })
-  password: string;
+  password?: string;
 
   @ApiProperty({
     example: 'Nguyễn Văn A',

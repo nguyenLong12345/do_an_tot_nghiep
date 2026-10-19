@@ -8,13 +8,8 @@ import {
   Space,
   Typography,
   Tag,
-  Modal,
-  Form,
-  Input,
-  Descriptions,
   Badge,
   Tooltip,
-  message,
 } from 'antd';
 import type { MenuProps } from 'antd';
 import {
@@ -28,10 +23,10 @@ import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   AppstoreOutlined,
+  CheckSquareOutlined,
 } from '@ant-design/icons';
 import { useAuth } from '../hooks/use-auth';
-import { authService } from '../services/auth.service';
-import { UserRole, type ChangePasswordPayload } from '../types/auth';
+import { UserRole } from '../types/auth';
 import { UserAvatar } from '../components/common/user-avatar';
 
 const { Header, Sider, Content } = Layout;
@@ -41,12 +36,14 @@ const SIDER_WIDTH = 240;
 const SIDER_COLLAPSED_WIDTH = 72;
 const HEADER_HEIGHT = 56;
 
+const roleTagColor: Record<UserRole, string> = {
+  [UserRole.ADMIN]: 'red',
+  [UserRole.PM]: 'blue',
+  [UserRole.MEMBER]: 'green',
+};
+
 export const MainLayout: React.FC = () => {
   const [collapsed, setCollapsed] = useState(false);
-  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
-  const [isChangePasswordModalOpen, setIsChangePasswordModalOpen] = useState(false);
-  const [changePasswordLoading, setChangePasswordLoading] = useState(false);
-  const [passwordForm] = Form.useForm<ChangePasswordPayload & { confirmPassword: string }>();
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -66,6 +63,12 @@ export const MainLayout: React.FC = () => {
       label: 'Quản lý dự án',
       onClick: () => navigate('/projects'),
     },
+    {
+      key: '/tasks',
+      icon: <CheckSquareOutlined style={{ fontSize: 16 }} />,
+      label: role === UserRole.MEMBER ? 'Công việc của tôi' : 'Quản lý công việc',
+      onClick: () => navigate('/tasks'),
+    },
     ...(role === UserRole.ADMIN
       ? [
           {
@@ -77,28 +80,6 @@ export const MainLayout: React.FC = () => {
         ]
       : []),
   ];
-
-  const handleChangePasswordSubmit = async (
-    values: ChangePasswordPayload & { confirmPassword: string },
-  ) => {
-    setChangePasswordLoading(true);
-    try {
-      await authService.changePassword({
-        currentPassword: values.currentPassword,
-        newPassword: values.newPassword,
-      });
-      message.success('Đổi mật khẩu thành công!');
-      setIsChangePasswordModalOpen(false);
-      passwordForm.resetFields();
-    } catch (error: any) {
-      message.error(
-        error.response?.data?.message ||
-          'Không thể đổi mật khẩu. Vui lòng kiểm tra lại mật khẩu hiện tại.',
-      );
-    } finally {
-      setChangePasswordLoading(false);
-    }
-  };
 
   const userMenuItems: MenuProps['items'] = [
     {
@@ -120,13 +101,13 @@ export const MainLayout: React.FC = () => {
       key: 'profile',
       icon: <UserOutlined />,
       label: 'Hồ sơ cá nhân',
-      onClick: () => setIsProfileModalOpen(true),
+      onClick: () => navigate('/profile'),
     },
     {
       key: 'change-password',
       icon: <KeyOutlined />,
-      label: 'Đổi mật khẩu',
-      onClick: () => setIsChangePasswordModalOpen(true),
+      label: 'Đặt lại mật khẩu',
+      onClick: () => navigate('/change-password'),
     },
     { type: 'divider' },
     {
@@ -140,12 +121,6 @@ export const MainLayout: React.FC = () => {
       },
     },
   ];
-
-  const roleTagColor: Record<UserRole, string> = {
-    [UserRole.ADMIN]: 'red',
-    [UserRole.PM]: 'blue',
-    [UserRole.MEMBER]: 'green',
-  };
 
   return (
     <Layout style={{ minHeight: '100vh', background: '#f8fafc' }}>
@@ -349,119 +324,6 @@ export const MainLayout: React.FC = () => {
           <Outlet />
         </Content>
       </Layout>
-
-      {/* Modal Hồ Sơ Cá Nhân */}
-      <Modal
-        title="Thông Tin Hồ Sơ Cá Nhân"
-        open={isProfileModalOpen}
-        onCancel={() => setIsProfileModalOpen(false)}
-        footer={[
-          <Button key="close" type="primary" onClick={() => setIsProfileModalOpen(false)}>
-            Đóng
-          </Button>,
-        ]}
-        destroyOnClose
-      >
-        {user && (
-          <Descriptions
-            column={1}
-            bordered
-            size="middle"
-            style={{ marginTop: 16 }}
-            labelStyle={{ width: 140, fontWeight: 500, color: '#475569' }}
-          >
-            <Descriptions.Item label="Mã ID">#{user.id}</Descriptions.Item>
-            <Descriptions.Item label="Họ và tên">{user.fullName}</Descriptions.Item>
-            <Descriptions.Item label="Email">{user.email}</Descriptions.Item>
-            <Descriptions.Item label="Số điện thoại">
-              {user.phone || 'Chưa cập nhật'}
-            </Descriptions.Item>
-            <Descriptions.Item label="Vai trò">
-              <Tag color={roleTagColor[user.role]}>{user.role}</Tag>
-            </Descriptions.Item>
-            <Descriptions.Item label="Trạng thái">
-              <Tag color="success">Đang hoạt động</Tag>
-            </Descriptions.Item>
-            <Descriptions.Item label="Ngày tham gia">
-              {user.createdAt
-                ? new Date(user.createdAt).toLocaleDateString('vi-VN')
-                : '---'}
-            </Descriptions.Item>
-          </Descriptions>
-        )}
-      </Modal>
-
-      {/* Modal Đổi Mật Khẩu */}
-      <Modal
-        title="Đổi Mật Khẩu Tài Khoản"
-        open={isChangePasswordModalOpen}
-        onCancel={() => {
-          setIsChangePasswordModalOpen(false);
-          passwordForm.resetFields();
-        }}
-        footer={null}
-        destroyOnClose
-      >
-        <Form
-          form={passwordForm}
-          layout="vertical"
-          onFinish={handleChangePasswordSubmit}
-          style={{ marginTop: 16 }}
-        >
-          <Form.Item
-            label="Mật khẩu hiện tại"
-            name="currentPassword"
-            rules={[{ required: true, message: 'Vui lòng nhập mật khẩu hiện tại' }]}
-          >
-            <Input.Password placeholder="••••••••" />
-          </Form.Item>
-
-          <Form.Item
-            label="Mật khẩu mới"
-            name="newPassword"
-            rules={[
-              { required: true, message: 'Vui lòng nhập mật khẩu mới' },
-              { min: 6, message: 'Mật khẩu phải từ 6 ký tự trở lên' },
-            ]}
-          >
-            <Input.Password placeholder="Tối thiểu 6 ký tự" />
-          </Form.Item>
-
-          <Form.Item
-            label="Xác nhận mật khẩu mới"
-            name="confirmPassword"
-            dependencies={['newPassword']}
-            rules={[
-              { required: true, message: 'Vui lòng xác nhận mật khẩu mới' },
-              ({ getFieldValue }) => ({
-                validator(_, value) {
-                  if (!value || getFieldValue('newPassword') === value) {
-                    return Promise.resolve();
-                  }
-                  return Promise.reject(new Error('Mật khẩu xác nhận không khớp!'));
-                },
-              }),
-            ]}
-          >
-            <Input.Password placeholder="Nhập lại mật khẩu mới" />
-          </Form.Item>
-
-          <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
-            <Space>
-              <Button onClick={() => setIsChangePasswordModalOpen(false)}>
-                Hủy
-              </Button>
-              <Button
-                type="primary"
-                htmlType="submit"
-                loading={changePasswordLoading}
-              >
-                Cập Nhật Mật Khẩu
-              </Button>
-            </Space>
-          </Form.Item>
-        </Form>
-      </Modal>
     </Layout>
   );
 };

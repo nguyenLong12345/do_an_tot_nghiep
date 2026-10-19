@@ -15,20 +15,18 @@ import {
   Result,
   Row,
   Col,
-  Alert,
   Input,
   Select,
+  Empty,
   message,
+  Badge,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   ArrowLeftOutlined,
   EditOutlined,
-  ReloadOutlined,
   UsergroupAddOutlined,
   DeleteOutlined,
-  CrownOutlined,
-  UserOutlined,
   CalendarOutlined,
   InfoCircleOutlined,
   AppstoreOutlined,
@@ -37,9 +35,21 @@ import {
   FolderOpenOutlined,
   PlusOutlined,
   SearchOutlined,
+  FieldTimeOutlined,
+  ArrowRightOutlined,
+  EyeOutlined,
 } from '@ant-design/icons';
+import dayjs from 'dayjs';
 import { projectService } from '../../services/project.service';
 import { taskService } from '../../services/task.service';
+import { extensionService } from '../../services/extension.service';
+import {
+  ExtensionStatus,
+  type DeadlineExtension,
+} from '../../types/extension';
+import { ExtensionStatusTag } from '../../components/features/extensions/extension-status-tag';
+import { ReviewExtensionModal } from '../../components/features/extensions/review-extension-modal';
+import { useSocket } from '../../hooks/use-socket';
 import {
   ProjectMemberRole,
   type Project,
@@ -101,6 +111,14 @@ export const ProjectDetailPage: React.FC = () => {
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [viewingTask, setViewingTask] = useState<Task | null>(null);
 
+  // Deadline Extensions
+  const socket = useSocket();
+  const [extensions, setExtensions] = useState<DeadlineExtension[]>([]);
+  const [extensionsLoading, setExtensionsLoading] = useState(false);
+  const [extensionStatusFilter, setExtensionStatusFilter] = useState<ExtensionStatus | undefined>(undefined);
+  const [reviewingExtension, setReviewingExtension] = useState<DeadlineExtension | null>(null);
+  const [isReviewExtensionModalOpen, setIsReviewExtensionModalOpen] = useState(false);
+
   const projectId = Number(id);
 
   const fetchProjectDetail = useCallback(async () => {
@@ -152,10 +170,52 @@ export const ProjectDetailPage: React.FC = () => {
     }
   }, [projectId]);
 
+  const fetchExtensions = useCallback(async () => {
+    if (!projectId) return;
+    setExtensionsLoading(true);
+    try {
+      const res = await extensionService.getProjectExtensions(projectId, {
+        status: extensionStatusFilter,
+      });
+      setExtensions(res.data);
+    } catch (err: any) {
+      console.error('Không thể tải danh sách gia hạn:', err);
+    } finally {
+      setExtensionsLoading(false);
+    }
+  }, [projectId, extensionStatusFilter]);
+
   useEffect(() => {
     fetchProjectDetail();
     fetchTasks();
-  }, [fetchProjectDetail, fetchTasks]);
+    fetchExtensions();
+  }, [fetchProjectDetail, fetchTasks, fetchExtensions]);
+
+  // Lắng nghe sự kiện realtime của dự án qua Socket.IO
+  useEffect(() => {
+    if (!projectId) return;
+
+    socket.emit('join_project', { projectId });
+
+    const handleDeadlineRequested = () => {
+      fetchExtensions();
+      message.info('Có yêu cầu gia hạn deadline mới trong dự án');
+    };
+
+    const handleDeadlineResponded = () => {
+      fetchExtensions();
+      fetchTasks();
+    };
+
+    socket.on('deadline:requested', handleDeadlineRequested);
+    socket.on('deadline:responded', handleDeadlineResponded);
+
+    return () => {
+      socket.emit('leave_project', { projectId });
+      socket.off('deadline:requested', handleDeadlineRequested);
+      socket.off('deadline:responded', handleDeadlineResponded);
+    };
+  }, [projectId, socket, fetchExtensions, fetchTasks]);
 
   const handleRemoveMember = async (targetUserId: number) => {
     try {
@@ -237,6 +297,14 @@ export const ProjectDetailPage: React.FC = () => {
 
   const isManagerOrAdmin =
     role === UserRole.ADMIN || project?.managerId === user?.id;
+
+  const isLead = useMemo(() => {
+    return members.some(
+      (m) => m.userId === user?.id && m.roleInProject === ProjectMemberRole.LEAD,
+    );
+  }, [members, user]);
+
+  const canManageTasks = isManagerOrAdmin || isLead;
 
   // Lọc danh sách task cho Kanban
   const filteredKanbanTasks = useMemo(() => {
@@ -344,7 +412,6 @@ export const ProjectDetailPage: React.FC = () => {
         return (
           <Space direction="horizontal" size={6}>
             <Tag
-              icon={isLead ? <CrownOutlined /> : <UserOutlined />}
               color={isLead ? 'gold' : 'blue'}
               style={{
                 borderRadius: 12,
@@ -443,16 +510,6 @@ export const ProjectDetailPage: React.FC = () => {
               onClick={() => navigate('/projects')}
             >
               Quay lại
-            </Button>
-            <Button
-              icon={<ReloadOutlined />}
-              onClick={() => {
-                fetchProjectDetail();
-                fetchMembers();
-                fetchTasks();
-              }}
-            >
-              Làm mới
             </Button>
             {isManagerOrAdmin && (
               <Button
@@ -690,10 +747,12 @@ export const ProjectDetailPage: React.FC = () => {
                         value={kanbanAssigneeId}
                         onChange={setKanbanAssigneeId}
                         style={{ width: 180 }}
-                        options={members.map((m) => ({
-                          value: m.userId,
-                          label: m.user?.fullName || `User #${m.userId}`,
-                        }))}
+                        options={members
+                          .filter((m) => m.user?.role !== UserRole.ADMIN)
+                          .map((m) => ({
+                            value: m.userId,
+                            label: m.user?.fullName || `User #${m.userId}`,
+                          }))}
                       />
                     </Space>
                   </div>
@@ -706,7 +765,7 @@ export const ProjectDetailPage: React.FC = () => {
                       tasks={filteredKanbanTasks}
                       onStatusChange={handleStatusChange}
                       onCardClick={handleOpenTaskDetail}
-                      canEditTask={isManagerOrAdmin}
+                      canEditTask={canManageTasks}
                       currentUserId={user?.id}
                       currentUserRole={role || undefined}
                       projectManagerId={project.managerId}
@@ -779,14 +838,16 @@ export const ProjectDetailPage: React.FC = () => {
                         value={tableAssigneeId}
                         onChange={setTableAssigneeId}
                         style={{ width: 180 }}
-                        options={members.map((m) => ({
-                          value: m.userId,
-                          label: m.user?.fullName || `User #${m.userId}`,
-                        }))}
+                        options={members
+                          .filter((m) => m.user?.role !== UserRole.ADMIN)
+                          .map((m) => ({
+                            value: m.userId,
+                            label: m.user?.fullName || `User #${m.userId}`,
+                          }))}
                       />
                     </Space>
 
-                    {isManagerOrAdmin && (
+                    {canManageTasks && (
                       <Button
                         type="primary"
                         icon={<PlusOutlined />}
@@ -803,8 +864,8 @@ export const ProjectDetailPage: React.FC = () => {
                     onTaskClick={handleOpenTaskDetail}
                     onEditTask={handleOpenEditTask}
                     onDeleteTask={handleDeleteTask}
-                    canEdit={isManagerOrAdmin}
-                    canDelete={isManagerOrAdmin}
+                    canEdit={canManageTasks}
+                    canDelete={canManageTasks}
                   />
                 </div>
               ),
@@ -860,6 +921,191 @@ export const ProjectDetailPage: React.FC = () => {
               ),
             },
             {
+              key: 'extensions',
+              label: (
+                <Space size={6}>
+                  <FieldTimeOutlined />
+                  <span>Yêu Cầu Gia Hạn</span>
+                  {extensions.filter((e) => e.status === ExtensionStatus.PENDING).length > 0 && (
+                    <Badge
+                      count={extensions.filter((e) => e.status === ExtensionStatus.PENDING).length}
+                      size="small"
+                      style={{ backgroundColor: '#f59e0b' }}
+                    />
+                  )}
+                </Space>
+              ),
+              children: (
+                <div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: 16,
+                      marginTop: 8,
+                      flexWrap: 'wrap',
+                      gap: 12,
+                    }}
+                  >
+                    <div>
+                      <Title level={5} style={{ margin: 0, color: '#0f172a' }}>
+                        Danh Sách Yêu Cầu Gia Hạn Deadline
+                      </Title>
+                      <Text type="secondary" style={{ fontSize: 13 }}>
+                        Theo dõi các đề xuất xin lùi hạn hoàn thành và thực hiện xét duyệt (dành cho Quản lý dự án).
+                      </Text>
+                    </div>
+
+                    <Space size={10}>
+                      <Select
+                        placeholder="Lọc theo trạng thái"
+                        allowClear
+                        value={extensionStatusFilter}
+                        onChange={(val) => setExtensionStatusFilter(val)}
+                        style={{ width: 180 }}
+                        options={[
+                          { value: ExtensionStatus.PENDING, label: 'Chờ phê duyệt' },
+                          { value: ExtensionStatus.APPROVED, label: 'Đã chấp thuận' },
+                          { value: ExtensionStatus.REJECTED, label: 'Đã từ chối' },
+                        ]}
+                      />
+                    </Space>
+                  </div>
+
+                  <Table
+                    columns={[
+                      {
+                        title: 'Mã',
+                        dataIndex: 'id',
+                        key: 'id',
+                        width: 70,
+                        render: (val: number) => (
+                          <Tag style={{ fontFamily: 'monospace', fontWeight: 600 }}>#{val}</Tag>
+                        ),
+                      },
+                      {
+                        title: 'Công Việc',
+                        key: 'task',
+                        render: (_, record: DeadlineExtension) => (
+                          <div>
+                            <Text
+                              strong
+                              style={{ color: '#1677ff', cursor: 'pointer' }}
+                              onClick={() => {
+                                if (record.task) {
+                                  handleOpenTaskDetail(record.task);
+                                }
+                              }}
+                            >
+                              {record.task?.title || 'Công việc'}
+                            </Text>
+                          </div>
+                        ),
+                      },
+                      {
+                        title: 'Người Gửi Đơn',
+                        key: 'requester',
+                        width: 180,
+                        render: (_, record: DeadlineExtension) => (
+                          <UserAvatar
+                            fullName={record.requester?.fullName || 'Người dùng'}
+                            avatarUrl={record.requester?.avatarUrl}
+                            subtitle={record.requester?.email}
+                            role={record.requester?.role}
+                            size="small"
+                          />
+                        ),
+                      },
+                      {
+                        title: 'Điều Chỉnh Hạn',
+                        key: 'dates',
+                        width: 220,
+                        render: (_, record: DeadlineExtension) => {
+                          const diff = dayjs(record.proposedDueDate).diff(
+                            dayjs(record.currentDueDate),
+                            'day',
+                          );
+                          return (
+                            <Space size={6} align="center">
+                              <Text delete type="secondary" style={{ fontSize: 12 }}>
+                                {dayjs(record.currentDueDate).format('DD/MM/YYYY')}
+                              </Text>
+                              <ArrowRightOutlined style={{ color: '#94a3b8', fontSize: 10 }} />
+                              <Text strong style={{ color: '#1677ff', fontSize: 13 }}>
+                                {dayjs(record.proposedDueDate).format('DD/MM/YYYY')}
+                              </Text>
+                              {diff > 0 && (
+                                <Tag color="blue" style={{ fontSize: 11, borderRadius: 8 }}>
+                                  +{diff}d
+                                </Tag>
+                              )}
+                            </Space>
+                          );
+                        },
+                      },
+                      {
+                        title: 'Lý Do Xin Gia Hạn',
+                        dataIndex: 'reason',
+                        key: 'reason',
+                        ellipsis: true,
+                        render: (text: string) => (
+                          <Tooltip title={text} placement="topLeft">
+                            <span style={{ color: '#475569' }}>{text}</span>
+                          </Tooltip>
+                        ),
+                      },
+                      {
+                        title: 'Trạng Thái',
+                        dataIndex: 'status',
+                        key: 'status',
+                        width: 140,
+                        render: (status: ExtensionStatus) => <ExtensionStatusTag status={status} />,
+                      },
+                      {
+                        title: 'Thời Gian',
+                        dataIndex: 'createdAt',
+                        key: 'createdAt',
+                        width: 130,
+                        render: (date: string) => (
+                          <Text type="secondary" style={{ fontSize: 12 }}>
+                            {dayjs(date).format('DD/MM/YYYY')}
+                          </Text>
+                        ),
+                      },
+                      {
+                        title: 'Thao Tác',
+                        key: 'actions',
+                        width: 110,
+                        fixed: 'right',
+                        render: (_, record: DeadlineExtension) => {
+                          const isPending = record.status === ExtensionStatus.PENDING;
+                          return (
+                            <Button
+                              type={isPending && isManagerOrAdmin ? 'primary' : 'default'}
+                              size="small"
+                              icon={isPending && isManagerOrAdmin ? <FieldTimeOutlined /> : <EyeOutlined />}
+                              onClick={() => {
+                                setReviewingExtension(record);
+                                setIsReviewExtensionModalOpen(true);
+                              }}
+                            >
+                              {isPending && isManagerOrAdmin ? 'Xét Duyệt' : 'Chi Tiết'}
+                            </Button>
+                          );
+                        },
+                      },
+                    ]}
+                    dataSource={extensions}
+                    rowKey="id"
+                    loading={extensionsLoading}
+                    pagination={{ pageSize: 8, showTotal: (total) => `Tổng cộng ${total} yêu cầu` }}
+                    scroll={{ x: 950 }}
+                  />
+                </div>
+              ),
+            },
+            {
               key: 'roadmap',
               label: (
                 <Space size={6}>
@@ -868,12 +1114,10 @@ export const ProjectDetailPage: React.FC = () => {
                 </Space>
               ),
               children: (
-                <div style={{ padding: '24px 0' }}>
-                  <Alert
-                    type="info"
-                    showIcon
-                    message="Phân Hệ Lộ Trình & Cột Mốc Phát Triển (Sprint 3)"
-                    description="Tại Sprint 3, tính năng theo dõi tiến độ theo Roadmap tổng thể và các Milestones bàn giao sẽ được tích hợp."
+                <div style={{ padding: '36px 0', textAlign: 'center' }}>
+                  <Empty
+                    image={Empty.PRESENTED_IMAGE_SIMPLE}
+                    description="Chưa có dữ liệu lộ trình & cột mốc phát triển"
                   />
                 </div>
               ),
@@ -887,12 +1131,10 @@ export const ProjectDetailPage: React.FC = () => {
                 </Space>
               ),
               children: (
-                <div style={{ padding: '24px 0' }}>
-                  <Alert
-                    type="info"
-                    showIcon
-                    message="Kho Tài Liệu Dự Án (Project Files)"
-                    description="Upload và lưu trữ tài liệu đặc tả, thiết kế kiến trúc và hợp đồng liên quan đến dự án."
+                <div style={{ padding: '36px 0', textAlign: 'center' }}>
+                  <Empty
+                    image={Empty.PRESENTED_IMAGE_SIMPLE}
+                    description="Chưa có tài liệu đính kèm nào"
                   />
                 </div>
               ),
@@ -947,11 +1189,32 @@ export const ProjectDetailPage: React.FC = () => {
           setIsDetailModalOpen(false);
           setViewingTask(null);
         }}
-        task={viewingTask}
+        task={viewingTask ? { ...viewingTask, project: viewingTask.project || project || undefined } : null}
         onEdit={handleOpenEditTask}
         onDelete={handleDeleteTask}
-        canEdit={isManagerOrAdmin}
-        canDelete={isManagerOrAdmin}
+        onTaskUpdated={() => {
+          fetchTasks();
+          fetchExtensions();
+        }}
+        canEdit={canManageTasks}
+        canDelete={canManageTasks}
+      />
+
+      {/* Modal Xét Duyệt Yêu Cầu Gia Hạn (PM/Admin) */}
+      <ReviewExtensionModal
+        open={isReviewExtensionModalOpen}
+        onCancel={() => {
+          setIsReviewExtensionModalOpen(false);
+          setReviewingExtension(null);
+        }}
+        onSuccess={() => {
+          setIsReviewExtensionModalOpen(false);
+          setReviewingExtension(null);
+          fetchExtensions();
+          fetchTasks();
+        }}
+        extension={reviewingExtension}
+        canReview={isManagerOrAdmin}
       />
     </div>
   );

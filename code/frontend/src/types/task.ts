@@ -1,4 +1,5 @@
 import type { User } from './auth';
+import type { Project } from './project';
 
 export const TaskStatus = {
   TODO: 'TODO',
@@ -32,6 +33,7 @@ export interface Task {
   completedAt?: string;
   createdAt: string;
   updatedAt: string;
+  project?: Project;
   assignee?: User;
   assignees?: User[];
   creator?: User;
@@ -70,5 +72,8 @@ export interface QueryTaskParams {
   status?: TaskStatus;
   priority?: TaskPriority;
   assigneeId?: number;
+  projectId?: number;
   milestoneId?: number;
+  onlyMyTasks?: boolean;
+  isOverdue?: boolean;
 }

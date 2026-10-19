@@ -1,13 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Card, Form, Input, Button, Typography, Alert, message } from 'antd';
-import { LockOutlined, KeyOutlined, CheckCircleOutlined, ArrowLeftOutlined } from '@ant-design/icons';
+import { CheckCircleOutlined, ArrowLeftOutlined } from '@ant-design/icons';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { authService } from '../../services/auth.service';
 
 const { Title, Text } = Typography;
 
 interface ResetPasswordFormValues {
-  token: string;
   newPassword: string;
   confirmPassword: string;
 }
@@ -20,19 +19,21 @@ export const ResetPasswordPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  useEffect(() => {
-    const tokenFromUrl = searchParams.get('token');
-    if (tokenFromUrl) {
-      form.setFieldsValue({ token: tokenFromUrl });
-    }
-  }, [searchParams, form]);
+  const token = searchParams.get('token') || '';
 
   const handleFinish = async (values: ResetPasswordFormValues) => {
+    if (!token) {
+      setErrorMessage(
+        'Đường dẫn đặt lại mật khẩu không hợp lệ hoặc thiếu mã token. Vui lòng yêu cầu lại liên kết từ trang Quên mật khẩu.',
+      );
+      return;
+    }
+
     setLoading(true);
     setErrorMessage(null);
     try {
       await authService.resetPassword({
-        token: values.token,
+        token,
         newPassword: values.newPassword,
       });
       setIsSuccess(true);
@@ -69,6 +70,16 @@ export const ResetPasswordPage: React.FC = () => {
         </Text>
       </div>
 
+      {!token && (
+        <Alert
+          message="Thiếu mã token xác thực"
+          description="Đường dẫn không chứa mã token hợp lệ. Vui lòng kiểm tra lại liên kết trong email hoặc gửi lại yêu cầu khôi phục."
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16, borderRadius: 6 }}
+        />
+      )}
+
       {isSuccess && (
         <Alert
           message="Đặt lại mật khẩu thành công!"
@@ -95,18 +106,6 @@ export const ResetPasswordPage: React.FC = () => {
         requiredMark={false}
       >
         <Form.Item
-          label={<span style={{ fontWeight: 500, color: '#334155' }}>Mã Token xác thực</span>}
-          name="token"
-          rules={[{ required: true, message: 'Vui lòng cung cấp mã token khôi phục' }]}
-        >
-          <Input
-            prefix={<KeyOutlined style={{ color: '#94a3b8' }} />}
-            placeholder="Nhập mã token từ email"
-            size="large"
-          />
-        </Form.Item>
-
-        <Form.Item
           label={<span style={{ fontWeight: 500, color: '#334155' }}>Mật khẩu mới</span>}
           name="newPassword"
           rules={[
@@ -115,7 +114,6 @@ export const ResetPasswordPage: React.FC = () => {
           ]}
         >
           <Input.Password
-            prefix={<LockOutlined style={{ color: '#94a3b8' }} />}
             placeholder="Tối thiểu 6 ký tự"
             size="large"
           />
@@ -138,7 +136,6 @@ export const ResetPasswordPage: React.FC = () => {
           ]}
         >
           <Input.Password
-            prefix={<LockOutlined style={{ color: '#94a3b8' }} />}
             placeholder="Nhập lại mật khẩu mới"
             size="large"
           />

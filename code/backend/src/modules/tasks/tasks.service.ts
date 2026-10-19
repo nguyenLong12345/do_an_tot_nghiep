@@ -17,6 +17,7 @@ import { UpdateTaskDto } from './dto/update-task.dto';
 import { UpdateTaskStatusDto } from './dto/update-task-status.dto';
 import { QueryTaskDto } from './dto/query-task.dto';
 import {
+  ProjectMemberRole,
   TaskPriority,
   TaskStatus,
   UserRole,
@@ -147,6 +148,84 @@ export class TasksService implements OnApplicationBootstrap {
     }
   }
 
+  async findAll(
+    query: QueryTaskDto,
+    currentUser: AuthenticatedUser,
+  ): Promise<Task[]> {
+    const qb = this.taskRepository
+      .createQueryBuilder('task')
+      .leftJoinAndSelect('task.project', 'project')
+      .leftJoinAndSelect('task.assignees', 'assignees')
+      .leftJoinAndSelect('task.assignee', 'assignee')
+      .leftJoinAndSelect('task.creator', 'creator');
+
+    // 1. Phân quyền truy xuất theo vai trò (Data Scoping):
+    if (currentUser.role === UserRole.ADMIN) {
+      // Admin: Xem toàn bộ các task trên toàn hệ thống
+    } else if (currentUser.role === UserRole.PM) {
+      // PM: Xem toàn bộ các task trong các dự án PM quản lý (hoặc làm LEAD)
+      qb.andWhere(
+        '(project.managerId = :currentUserId OR EXISTS (SELECT 1 FROM project_members pm WHERE pm.project_id = task.projectId AND pm.user_id = :currentUserId AND pm.role_in_project = :leadRole))',
+        { currentUserId: currentUser.id, leadRole: ProjectMemberRole.LEAD },
+      );
+    } else {
+      // MEMBER: Luôn luôn chỉ xem các công việc được phân công cho chính mình
+      qb.andWhere(
+        '(task.assigneeId = :currentUserId OR EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id = task.id AND ta.user_id = :currentUserId))',
+        { currentUserId: currentUser.id },
+      );
+    }
+
+    // 2. Lọc theo Dự án:
+    if (query.projectId) {
+      qb.andWhere('task.projectId = :projectId', { projectId: query.projectId });
+    }
+
+    // 3. Lọc theo Trạng thái:
+    if (query.status) {
+      qb.andWhere('task.status = :status', { status: query.status });
+    }
+
+    // 4. Lọc theo Độ ưu tiên:
+    if (query.priority) {
+      qb.andWhere('task.priority = :priority', { priority: query.priority });
+    }
+
+    // 5. Lọc theo Người được giao việc:
+    if (query.assigneeId) {
+      qb.andWhere(
+        '(task.assigneeId = :assigneeId OR EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id = task.id AND ta.user_id = :assigneeId))',
+        { assigneeId: query.assigneeId },
+      );
+    }
+
+    // 6. Lọc theo Cột mốc:
+    if (query.milestoneId) {
+      qb.andWhere('task.milestoneId = :milestoneId', { milestoneId: query.milestoneId });
+    }
+
+    // 7. Lọc Task Quá Hạn:
+    if (query.isOverdue) {
+      qb.andWhere(
+        'task.dueDate IS NOT NULL AND task.dueDate < CURRENT_DATE AND task.status != :doneStatus',
+        { doneStatus: TaskStatus.DONE },
+      );
+    }
+
+    // 8. Tìm kiếm từ khóa:
+    if (query.search && query.search.trim()) {
+      const keyword = `%${query.search.trim()}%`;
+      qb.andWhere(
+        '(task.title LIKE :keyword OR task.description LIKE :keyword)',
+        { keyword },
+      );
+    }
+
+    qb.orderBy('task.dueDate', 'ASC').addOrderBy('task.createdAt', 'DESC');
+
+    return qb.getMany();
+  }
+
   async findByProject(
     projectId: number,
     query: QueryTaskDto,
@@ -174,6 +253,7 @@ export class TasksService implements OnApplicationBootstrap {
 
     const qb = this.taskRepository
       .createQueryBuilder('task')
+      .leftJoinAndSelect('task.project', 'project')
       .leftJoinAndSelect('task.assignees', 'assignees')
       .leftJoinAndSelect('task.assignee', 'assignee')
       .leftJoinAndSelect('task.creator', 'creator')
@@ -249,14 +329,19 @@ export class TasksService implements OnApplicationBootstrap {
       throw new NotFoundException(`Không tìm thấy dự án có mã ID #${projectId}`);
     }
 
-    // Quyền: Chỉ Admin hoặc PM của dự án mới được tạo task
+    // Quyền: Chỉ Admin, PM của dự án, hoặc Trưởng nhóm (LEAD) mới được tạo task
     if (
       currentUser.role !== UserRole.ADMIN &&
       project.managerId !== currentUser.id
     ) {
-      throw new ForbiddenException(
-        'Chỉ Quản trị viên hoặc Quản lý dự án mới có quyền tạo công việc',
-      );
+      const member = await this.memberRepository.findOne({
+        where: { projectId, userId: currentUser.id },
+      });
+      if (!member || member.roleInProject !== ProjectMemberRole.LEAD) {
+        throw new ForbiddenException(
+          'Chỉ Quản trị viên, Quản lý dự án hoặc Trưởng nhóm (LEAD) mới có quyền tạo công việc',
+        );
+      }
     }
 
     // Trích xuất danh sách ID người thực hiện (hỗ trợ nhiều người và đơn người)
@@ -274,6 +359,12 @@ export class TasksService implements OnApplicationBootstrap {
       });
       if (assignees.length !== targetAssigneeIds.length) {
         throw new NotFoundException('Một hoặc nhiều người được phân công không tồn tại hoặc đã bị khóa');
+      }
+
+      // Nghiệp vụ: Không thể giao việc cho Quản trị viên hệ thống
+      const hasAdmin = assignees.some((u) => u.role === UserRole.ADMIN);
+      if (hasAdmin) {
+        throw new BadRequestException('Không thể phân công công việc cho Quản trị viên hệ thống');
       }
 
       const members = await this.memberRepository.find({
@@ -318,14 +409,19 @@ export class TasksService implements OnApplicationBootstrap {
       throw new NotFoundException(`Không tìm thấy công việc có mã ID #${id}`);
     }
 
-    // Quyền: Chỉ Admin hoặc PM của dự án mới được chỉnh sửa toàn diện task
+    // Quyền: Chỉ Admin, PM của dự án, hoặc Trưởng nhóm (LEAD) mới được chỉnh sửa toàn diện task
     if (
       currentUser.role !== UserRole.ADMIN &&
       task.project.managerId !== currentUser.id
     ) {
-      throw new ForbiddenException(
-        'Chỉ Quản trị viên hoặc Quản lý dự án mới có quyền chỉnh sửa công việc',
-      );
+      const member = await this.memberRepository.findOne({
+        where: { projectId: task.projectId, userId: currentUser.id },
+      });
+      if (!member || member.roleInProject !== ProjectMemberRole.LEAD) {
+        throw new ForbiddenException(
+          'Chỉ Quản trị viên, Quản lý dự án hoặc Trưởng nhóm (LEAD) mới có quyền chỉnh sửa công việc',
+        );
+      }
     }
 
     let targetAssigneeIds: number[] | null = null;
@@ -345,6 +441,12 @@ export class TasksService implements OnApplicationBootstrap {
         });
         if (assignees.length !== targetAssigneeIds.length) {
           throw new NotFoundException('Một hoặc nhiều người được phân công không tồn tại hoặc đã bị khóa');
+        }
+
+        // Nghiệp vụ: Không thể giao việc cho Quản trị viên hệ thống
+        const hasAdmin = assignees.some((u) => u.role === UserRole.ADMIN);
+        if (hasAdmin) {
+          throw new BadRequestException('Không thể phân công công việc cho Quản trị viên hệ thống');
         }
 
         const members = await this.memberRepository.find({
@@ -442,14 +544,19 @@ export class TasksService implements OnApplicationBootstrap {
       throw new NotFoundException(`Không tìm thấy công việc có mã ID #${id}`);
     }
 
-    // Quyền: Chỉ Admin hoặc PM của dự án mới được xóa task
+    // Quyền: Chỉ Admin, PM của dự án, hoặc Trưởng nhóm (LEAD) mới được xóa task
     if (
       currentUser.role !== UserRole.ADMIN &&
       task.project.managerId !== currentUser.id
     ) {
-      throw new ForbiddenException(
-        'Chỉ Quản trị viên hoặc Quản lý dự án mới có quyền xóa công việc',
-      );
+      const member = await this.memberRepository.findOne({
+        where: { projectId: task.projectId, userId: currentUser.id },
+      });
+      if (!member || member.roleInProject !== ProjectMemberRole.LEAD) {
+        throw new ForbiddenException(
+          'Chỉ Quản trị viên, Quản lý dự án hoặc Trưởng nhóm (LEAD) mới có quyền xóa công việc',
+        );
+      }
     }
 
     await this.taskRepository.remove(task);

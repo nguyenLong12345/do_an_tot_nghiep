@@ -38,6 +38,20 @@ import { UserRole } from '../../common/constants/system.constant';
 export class TasksController {
   constructor(private readonly tasksService: TasksService) {}
 
+  @Get('tasks')
+  @Roles(UserRole.ADMIN, UserRole.PM, UserRole.MEMBER)
+  @ApiOperation({
+    summary:
+      'Lấy danh sách công việc tập trung đa dự án (cho trang Task Management theo RBAC scoping)',
+  })
+  @ApiResponse({ status: 200, description: 'Danh sách công việc trả về thành công' })
+  async findAll(
+    @Query() query: QueryTaskDto,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ): Promise<Task[]> {
+    return this.tasksService.findAll(query, currentUser);
+  }
+
   @Get('projects/:projectId/tasks')
   @Roles(UserRole.ADMIN, UserRole.PM, UserRole.MEMBER)
   @ApiOperation({

@@ -20,6 +20,7 @@ import {
   type UpdateTaskPayload,
 } from '../../../types/task';
 import type { ProjectMember } from '../../../types/project';
+import { UserRole } from '../../../types/auth';
 
 const { TextArea } = Input;
 const { RangePicker } = DatePicker;
@@ -56,15 +57,25 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
   const [loading, setLoading] = useState(false);
   const isEdit = Boolean(initialData);
 
+  // Nghiệp vụ: Loại bỏ Admin khỏi danh sách có thể giao việc
+  const assignableMembers = projectMembers.filter(
+    (m) => m.user?.role !== UserRole.ADMIN,
+  );
+
   useEffect(() => {
     if (open) {
       if (initialData) {
-        const currentAssigneeIds =
+        const rawAssignees =
           initialData.assignees && initialData.assignees.length > 0
-            ? initialData.assignees.map((u) => u.id)
-            : initialData.assigneeId
-              ? [initialData.assigneeId]
+            ? initialData.assignees
+            : initialData.assignee
+              ? [initialData.assignee]
               : [];
+
+        // Lọc bỏ Admin nếu có trong dữ liệu cũ
+        const currentAssigneeIds = rawAssignees
+          .filter((u) => u.role !== UserRole.ADMIN)
+          .map((u) => u.id);
 
         form.setFieldsValue({
           title: initialData.title,
@@ -192,12 +203,12 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
                 rules={[{ required: true, message: 'Vui lòng chọn trạng thái' }]}
               >
                 <Select placeholder="Chọn trạng thái">
-                  <Select.Option value={TaskStatus.TODO}>Cần làm (TODO)</Select.Option>
+                  <Select.Option value={TaskStatus.TODO}>Cần làm</Select.Option>
                   <Select.Option value={TaskStatus.IN_PROGRESS}>
-                    Đang làm (IN_PROGRESS)
+                    Đang thực hiện
                   </Select.Option>
                   <Select.Option value={TaskStatus.DONE}>
-                    Hoàn thành (DONE)
+                    Hoàn thành
                   </Select.Option>
                 </Select>
               </Form.Item>
@@ -215,7 +226,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
                 showSearch
                 optionFilterProp="label"
                 maxTagCount="responsive"
-                options={projectMembers.map((m) => ({
+                options={assignableMembers.map((m) => ({
                   value: m.userId,
                   label: `${m.user?.fullName || `User #${m.userId}`} [${m.roleInProject}]`,
                 }))}

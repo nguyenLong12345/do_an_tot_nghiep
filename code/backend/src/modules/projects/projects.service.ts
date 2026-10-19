@@ -151,13 +151,15 @@ export class ProjectsService implements OnApplicationBootstrap {
 
       const savedProject = await manager.save(Project, project);
 
-      // Tự động gán người quản lý làm LEAD trong danh sách thành viên dự án
-      const initialMember = manager.create(ProjectMember, {
-        projectId: savedProject.id,
-        userId: managerId,
-        roleInProject: ProjectMemberRole.LEAD,
-      });
-      await manager.save(ProjectMember, initialMember);
+      // Tự động gán người quản lý làm LEAD trong danh sách thành viên dự án nếu không phải Admin
+      if (managerUser.role !== UserRole.ADMIN) {
+        const initialMember = manager.create(ProjectMember, {
+          projectId: savedProject.id,
+          userId: managerId,
+          roleInProject: ProjectMemberRole.LEAD,
+        });
+        await manager.save(ProjectMember, initialMember);
+      }
 
       return savedProject.id;
     });
@@ -320,19 +322,21 @@ export class ProjectsService implements OnApplicationBootstrap {
       }
       project.managerId = updateProjectDto.managerId;
 
-      // Đảm bảo người quản lý mới có mặt trong project_members với vai trò LEAD
-      const existingMember = await this.memberRepository.findOne({
-        where: { projectId: id, userId: updateProjectDto.managerId },
-      });
-      if (existingMember) {
-        existingMember.roleInProject = ProjectMemberRole.LEAD;
-        await this.memberRepository.save(existingMember);
-      } else {
-        await this.memberRepository.save({
-          projectId: id,
-          userId: updateProjectDto.managerId,
-          roleInProject: ProjectMemberRole.LEAD,
+      // Đảm bảo người quản lý mới có mặt trong project_members với vai trò LEAD (nếu không phải Admin)
+      if (newManager.role !== UserRole.ADMIN) {
+        const existingMember = await this.memberRepository.findOne({
+          where: { projectId: id, userId: updateProjectDto.managerId },
         });
+        if (existingMember) {
+          existingMember.roleInProject = ProjectMemberRole.LEAD;
+          await this.memberRepository.save(existingMember);
+        } else {
+          await this.memberRepository.save({
+            projectId: id,
+            userId: updateProjectDto.managerId,
+            roleInProject: ProjectMemberRole.LEAD,
+          });
+        }
       }
     }
 

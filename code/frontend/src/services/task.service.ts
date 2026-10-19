@@ -9,6 +9,15 @@ import type {
 } from '../types/task';
 
 export const taskService = {
+  async getAllTasks(
+    params?: QueryTaskParams,
+  ): Promise<ApiResponse<Task[]>> {
+    const response = await apiClient.get<ApiResponse<Task[]>>('/tasks', {
+      params,
+    });
+    return response.data;
+  },
+
   async getTasks(
     projectId: number,
     params?: QueryTaskParams,

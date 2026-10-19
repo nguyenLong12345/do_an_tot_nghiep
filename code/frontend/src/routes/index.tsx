@@ -10,6 +10,9 @@ import { DashboardPage } from '../pages/dashboard/dashboard-page';
 import { UserManagementPage } from '../pages/users/user-management-page';
 import { ProjectsPage } from '../pages/projects/projects-page';
 import { ProjectDetailPage } from '../pages/projects/project-detail-page';
+import { TasksPage } from '../pages/tasks/tasks-page';
+import { ProfilePage } from '../pages/profile/profile-page';
+import { ChangePasswordPage } from '../pages/profile/change-password-page';
 import { UserRole } from '../types/auth';
 
 export const AppRoutes: React.FC = () => {
@@ -28,6 +31,9 @@ export const AppRoutes: React.FC = () => {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/projects/:id" element={<ProjectDetailPage />} />
+          <Route path="/tasks" element={<TasksPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/change-password" element={<ChangePasswordPage />} />
           
           {/* Admin Only Route */}
           <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN]} />}>

@@ -12,12 +12,13 @@ interface KanbanBoardProps {
   tasks: Task[];
   onStatusChange: (taskId: number, newStatus: TaskStatus) => void;
   onCardClick: (task: Task) => void;
-  canEditTask: boolean;
+  canEditTask?: boolean;
   currentUserId?: number;
   currentUserRole?: UserRole;
-  projectManagerId: number;
-  onEditTask: (task: Task) => void;
-  onDeleteTask: (taskId: number) => void;
+  projectManagerId?: number;
+  onEditTask?: (task: Task) => void;
+  onDeleteTask?: (taskId: number) => void;
+  showProjectTag?: boolean;
 }
 
 interface ColumnConfig {
@@ -31,21 +32,21 @@ interface ColumnConfig {
 const columnsConfig: ColumnConfig[] = [
   {
     id: TaskStatus.TODO,
-    title: 'Cần Làm (TODO)',
+    title: 'Cần Làm',
     badgeColor: '#64748b',
     headerBg: '#f8fafc',
     borderTopColor: '#94a3b8',
   },
   {
     id: TaskStatus.IN_PROGRESS,
-    title: 'Đang Thực Hiện (IN PROGRESS)',
+    title: 'Đang Thực Hiện',
     badgeColor: '#2563eb',
     headerBg: '#eff6ff',
     borderTopColor: '#3b82f6',
   },
   {
     id: TaskStatus.DONE,
-    title: 'Hoàn Thành (DONE)',
+    title: 'Hoàn Thành',
     badgeColor: '#16a34a',
     headerBg: '#f0fdf4',
     borderTopColor: '#22c55e',
@@ -56,12 +57,13 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   tasks,
   onStatusChange,
   onCardClick,
-  canEditTask,
+  canEditTask = false,
   currentUserId,
   currentUserRole,
   projectManagerId,
-  onEditTask,
-  onDeleteTask,
+  onEditTask = () => {},
+  onDeleteTask = () => {},
+  showProjectTag = false,
 }) => {
   const handleDragEnd = (result: DropResult) => {
     const { destination, source, draggableId } = result;
@@ -80,7 +82,8 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 
   const checkCanChangeStatus = (task: Task) => {
     if (currentUserRole === UserRole.ADMIN) return true;
-    if (projectManagerId === currentUserId) return true;
+    if (projectManagerId && projectManagerId === currentUserId) return true;
+    if (task.project?.managerId && task.project.managerId === currentUserId) return true;
     if (task.assignees?.some((a) => a.id === currentUserId)) return true;
     if (task.assigneeId === currentUserId) return true;
     return false;
@@ -179,6 +182,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                             canEdit={canEditTask}
                             onEdit={onEditTask}
                             onDelete={onDeleteTask}
+                            showProjectTag={showProjectTag}
                           />
                         ))
                       )}

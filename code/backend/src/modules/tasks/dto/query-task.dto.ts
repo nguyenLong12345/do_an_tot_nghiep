@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsOptional, IsString } from 'class-validator';
 import {
   TaskPriority,
   TaskStatus,
@@ -42,10 +42,35 @@ export class QueryTaskDto {
 
   @ApiPropertyOptional({
     example: 1,
+    description: 'Lọc theo ID dự án',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'Project ID phải là số nguyên' })
+  projectId?: number;
+
+  @ApiPropertyOptional({
+    example: 1,
     description: 'Lọc theo ID cột mốc (Milestone)',
   })
   @IsOptional()
   @Type(() => Number)
   @IsInt({ message: 'Milestone ID phải là số nguyên' })
   milestoneId?: number;
+
+  @ApiPropertyOptional({
+    example: true,
+    description: 'Chỉ lọc các công việc được phân công cho người dùng hiện tại',
+  })
+  @IsOptional()
+  @IsBoolean({ message: 'onlyMyTasks phải là boolean' })
+  onlyMyTasks?: boolean;
+
+  @ApiPropertyOptional({
+    example: true,
+    description: 'Lọc các công việc đã quá hạn hoàn thành',
+  })
+  @IsOptional()
+  @IsBoolean({ message: 'isOverdue phải là boolean' })
+  isOverdue?: boolean;
 }

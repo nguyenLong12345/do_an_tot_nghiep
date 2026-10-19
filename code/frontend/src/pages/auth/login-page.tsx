@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Card, Form, Input, Button, Typography, Space, Alert, Tag } from 'antd';
-import { MailOutlined, LockOutlined, LoginOutlined } from '@ant-design/icons';
+
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/use-auth';
 import type { LoginPayload } from '../../types/auth';
@@ -81,7 +81,6 @@ export const LoginPage: React.FC = () => {
           ]}
         >
           <Input
-            prefix={<MailOutlined style={{ color: '#94a3b8' }} />}
             placeholder="admin@htqlcv.com"
             size="large"
           />
@@ -96,7 +95,6 @@ export const LoginPage: React.FC = () => {
           ]}
         >
           <Input.Password
-            prefix={<LockOutlined style={{ color: '#94a3b8' }} />}
             placeholder="••••••••"
             size="large"
           />
@@ -109,7 +107,6 @@ export const LoginPage: React.FC = () => {
             size="large"
             block
             loading={loading}
-            icon={<LoginOutlined />}
             style={{ fontWeight: 500, height: 42 }}
           >
             Đăng nhập

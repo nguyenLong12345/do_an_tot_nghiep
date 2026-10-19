@@ -8,6 +8,8 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
+import { join } from 'path';
+import * as fs from 'fs';
 import { User } from './entities/user.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -88,8 +90,9 @@ export class UsersService implements OnApplicationBootstrap {
       throw new ConflictException('Email đã tồn tại trong hệ thống');
     }
 
+    const rawPassword = createUserDto.password?.trim() || '123456';
     const salt = await bcrypt.genSalt(SYSTEM_CONSTANTS.DEFAULT_SALT_ROUNDS);
-    const hashedPassword = await bcrypt.hash(createUserDto.password, salt);
+    const hashedPassword = await bcrypt.hash(rawPassword, salt);
 
     const user = this.userRepository.create({
       ...createUserDto,
@@ -205,5 +208,23 @@ export class UsersService implements OnApplicationBootstrap {
       resetPasswordToken: undefined,
       resetPasswordExpires: undefined,
     });
+  }
+
+  async updateAvatar(id: number, avatarUrl: string): Promise<User> {
+    const user = await this.findOne(id);
+    // Xóa avatar cũ nếu là file cục bộ nằm trong /uploads/avatars/
+    if (user.avatarUrl && user.avatarUrl.startsWith('/uploads/avatars/')) {
+      try {
+        const oldPath = join(process.cwd(), user.avatarUrl.replace(/^\//, ''));
+        if (fs.existsSync(oldPath)) {
+          fs.unlinkSync(oldPath);
+        }
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err);
+        this.logger.warn(`Không thể xóa avatar cũ: ${user.avatarUrl} - ${message}`);
+      }
+    }
+    user.avatarUrl = avatarUrl;
+    return this.userRepository.save(user);
   }
 }

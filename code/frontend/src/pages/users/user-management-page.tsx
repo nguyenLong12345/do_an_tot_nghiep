@@ -378,9 +378,9 @@ export const UserManagementPage: React.FC = () => {
               onChange={(val) => setRoleFilter(val)}
               allowClear
             >
-              <Option value={UserRole.ADMIN}>Quản trị viên (Admin)</Option>
-              <Option value={UserRole.PM}>Quản lý dự án (PM)</Option>
-              <Option value={UserRole.MEMBER}>Thành viên (Member)</Option>
+              <Option value={UserRole.ADMIN}>Quản trị viên</Option>
+              <Option value={UserRole.PM}>Quản lý dự án</Option>
+              <Option value={UserRole.MEMBER}>Thành viên</Option>
             </Select>
           </Col>
           <Col xs={12} sm={6} md={5} lg={4}>
@@ -482,17 +482,6 @@ export const UserManagementPage: React.FC = () => {
             <Input placeholder="Nguyễn Văn A" />
           </Form.Item>
 
-          <Form.Item
-            label="Mật khẩu khởi tạo"
-            name="password"
-            rules={[
-              { required: true, message: 'Vui lòng nhập mật khẩu khởi tạo' },
-              { min: 6, message: 'Mật khẩu phải từ 6 ký tự trở lên' },
-            ]}
-          >
-            <Input.Password placeholder="••••••••" />
-          </Form.Item>
-
           <Form.Item label="Số điện thoại" name="phone">
             <Input placeholder="0987654321" />
           </Form.Item>
@@ -503,8 +492,8 @@ export const UserManagementPage: React.FC = () => {
             rules={[{ required: true, message: 'Vui lòng chọn vai trò' }]}
           >
             <Select>
-              <Option value={UserRole.PM}>Quản trị dự án (PM)</Option>
-              <Option value={UserRole.MEMBER}>Thành viên (Member)</Option>
+              <Option value={UserRole.PM}>Quản lý dự án</Option>
+              <Option value={UserRole.MEMBER}>Thành viên</Option>
             </Select>
           </Form.Item>
 
@@ -560,8 +549,8 @@ export const UserManagementPage: React.FC = () => {
               rules={[{ required: true, message: 'Vui lòng chọn vai trò' }]}
             >
               <Select>
-                <Option value={UserRole.PM}>Quản trị dự án (PM)</Option>
-                <Option value={UserRole.MEMBER}>Thành viên (Member)</Option>
+                <Option value={UserRole.PM}>Quản lý dự án</Option>
+                <Option value={UserRole.MEMBER}>Thành viên</Option>
               </Select>
             </Form.Item>
           )}

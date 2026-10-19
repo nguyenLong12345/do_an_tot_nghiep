@@ -24,6 +24,7 @@ interface KanbanCardProps {
   canEdit: boolean;
   onEdit: (task: Task) => void;
   onDelete: (taskId: number) => void;
+  showProjectTag?: boolean;
 }
 
 export const KanbanCard: React.FC<KanbanCardProps> = ({
@@ -35,6 +36,7 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
   canEdit,
   onEdit,
   onDelete,
+  showProjectTag,
 }) => {
   const isOverdue =
     task.dueDate &&
@@ -43,9 +45,9 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
 
   // Quick move items
   const statusOptions: { key: TaskStatus; label: string }[] = [
-    { key: TaskStatus.TODO, label: 'Chuyển sang Cần làm (TODO)' },
-    { key: TaskStatus.IN_PROGRESS, label: 'Chuyển sang Đang làm (IN PROGRESS)' },
-    { key: TaskStatus.DONE, label: 'Chuyển sang Hoàn thành (DONE)' },
+    { key: TaskStatus.TODO, label: 'Chuyển sang Cần làm' },
+    { key: TaskStatus.IN_PROGRESS, label: 'Chuyển sang Đang thực hiện' },
+    { key: TaskStatus.DONE, label: 'Chuyển sang Hoàn thành' },
   ];
 
   const menuItems: MenuProps['items'] = [
@@ -139,17 +141,23 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
                 marginBottom: 8,
               }}
             >
-              <Space size={6}>
-                <span
-                  style={{
-                    fontFamily: 'monospace',
-                    fontSize: 11,
-                    fontWeight: 700,
-                    color: '#64748b',
-                  }}
-                >
-                  #{task.id}
-                </span>
+              <Space size={6} wrap>
+
+                {showProjectTag && task.project && (
+                  <Tag
+                    color="blue"
+                    style={{
+                      fontSize: 10,
+                      margin: 0,
+                      padding: '0 5px',
+                      lineHeight: '18px',
+                      fontWeight: 600,
+                      borderRadius: 4,
+                    }}
+                  >
+                    {task.project.code}
+                  </Tag>
+                )}
                 <TaskPriorityTag priority={task.priority} />
               </Space>
 

@@ -62,4 +62,31 @@ export const userService = {
     );
     return response.data;
   },
+
+  async updateProfile(payload: {
+    fullName?: string;
+    phone?: string;
+    avatarUrl?: string;
+  }): Promise<ApiResponse<User>> {
+    const response = await apiClient.patch<ApiResponse<User>>(
+      '/users/profile',
+      payload,
+    );
+    return response.data;
+  },
+
+  async uploadAvatar(file: File): Promise<ApiResponse<User>> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await apiClient.post<ApiResponse<User>>(
+      '/users/profile/avatar',
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      },
+    );
+    return response.data;
+  },
 };

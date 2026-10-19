@@ -2,6 +2,7 @@ import React from 'react';
 import { Avatar, Space, Typography } from 'antd';
 import { UserOutlined } from '@ant-design/icons';
 import { UserRole } from '../../types/auth';
+import { getAvatarUrl } from '../../utils/avatar';
 
 const { Text } = Typography;
 
@@ -35,10 +36,12 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
     return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
   };
 
+  const resolvedAvatarUrl = getAvatarUrl(avatarUrl);
+
   const avatarNode = (
     <Avatar
-      src={avatarUrl}
-      icon={!avatarUrl && !fullName ? <UserOutlined /> : undefined}
+      src={resolvedAvatarUrl}
+      icon={!resolvedAvatarUrl && !fullName ? <UserOutlined /> : undefined}
       size={size}
       style={{
         backgroundColor: role ? roleBgMap[role] : '#64748b',
@@ -47,7 +50,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
         flexShrink: 0,
       }}
     >
-      {!avatarUrl && getInitials(fullName)}
+      {!resolvedAvatarUrl && getInitials(fullName)}
     </Avatar>
   );
 

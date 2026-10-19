@@ -24,7 +24,6 @@ import {
   EditOutlined,
   DeleteOutlined,
   EyeOutlined,
-  ReloadOutlined,
   AppstoreOutlined,
   BarsOutlined,
   ProjectOutlined,
@@ -315,31 +314,22 @@ export const ProjectsPage: React.FC = () => {
           { title: 'Quản lý dự án' },
         ]}
         extra={
-          <Space>
+          canCreate ? (
             <Button
-              icon={<ReloadOutlined />}
-              onClick={() => fetchProjects()}
-              loading={loading}
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => {
+                setSelectedProject(null);
+                setIsModalOpen(true);
+              }}
+              style={{
+                background: '#1677ff',
+                boxShadow: '0 2px 4px rgba(22,119,255,0.2)',
+              }}
             >
-              Làm mới
+              Tạo Dự Án Mới
             </Button>
-            {canCreate && (
-              <Button
-                type="primary"
-                icon={<PlusOutlined />}
-                onClick={() => {
-                  setSelectedProject(null);
-                  setIsModalOpen(true);
-                }}
-                style={{
-                  background: '#1677ff',
-                  boxShadow: '0 2px 4px rgba(22,119,255,0.2)',
-                }}
-              >
-                Tạo Dự Án Mới
-              </Button>
-            )}
-          </Space>
+          ) : undefined
         }
       />
 

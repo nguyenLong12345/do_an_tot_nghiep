@@ -8,13 +8,23 @@ import {
   Query,
   UseGuards,
   ParseIntPipe,
+  UseInterceptors,
+  UploadedFile,
+  BadRequestException,
 } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
+  ApiConsumes,
+  ApiBody,
 } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { diskStorage } from 'multer';
+import type { Request } from 'express';
+import { join, extname } from 'path';
+import * as fs from 'fs';
 import { UsersService, PaginatedResult } from './users.service';
 import { User } from './entities/user.entity';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -24,7 +34,12 @@ import { QueryUserDto } from './dto/query-user.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
-import { UserRole } from '../../common/constants/system.constant';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
+import {
+  SYSTEM_CONSTANTS,
+  UserRole,
+} from '../../common/constants/system.constant';
 
 @ApiTags('Users')
 @ApiBearerAuth('JWT-auth')
@@ -48,6 +63,94 @@ export class UsersController {
   @ApiResponse({ status: 409, description: 'Email đã tồn tại' })
   async create(@Body() createUserDto: CreateUserDto): Promise<User> {
     return this.usersService.create(createUserDto);
+  }
+
+  @Post('profile/avatar')
+  @Roles(UserRole.ADMIN, UserRole.PM, UserRole.MEMBER)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: diskStorage({
+        destination: (
+          _req: Request,
+          _file: Express.Multer.File,
+          cb: (error: Error | null, destination: string) => void,
+        ) => {
+          const uploadPath = join(process.cwd(), 'uploads', 'avatars');
+          if (!fs.existsSync(uploadPath)) {
+            fs.mkdirSync(uploadPath, { recursive: true });
+          }
+          cb(null, uploadPath);
+        },
+        filename: (
+          _req: Request,
+          file: Express.Multer.File,
+          cb: (error: Error | null, filename: string) => void,
+        ) => {
+          const uniqueSuffix =
+            Date.now() +
+            '-' +
+            Math.round(Math.random() * SYSTEM_CONSTANTS.AVATAR_RANDOM_SUFFIX_MAX);
+          const ext = extname(file.originalname).toLowerCase();
+          cb(null, `avatar-${uniqueSuffix}${ext}`);
+        },
+      }),
+      limits: { fileSize: SYSTEM_CONSTANTS.MAX_AVATAR_SIZE_BYTES },
+      fileFilter: (
+        _req: Request,
+        file: Express.Multer.File,
+        cb: (error: Error | null, acceptFile: boolean) => void,
+      ) => {
+        if (!file.mimetype.match(/\/(jpg|jpeg|png|gif|webp)$/)) {
+          return cb(
+            new BadRequestException(
+              'Chỉ chấp nhận các tệp định dạng hình ảnh (jpg, jpeg, png, gif, webp)!',
+            ),
+            false,
+          );
+        }
+        cb(null, true);
+      },
+    }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+        },
+      },
+    },
+  })
+  @ApiOperation({ summary: 'Người dùng tải lên ảnh đại diện mới' })
+  @ApiResponse({ status: 201, description: 'Tải ảnh đại diện thành công' })
+  @ApiResponse({ status: 400, description: 'Tệp không hợp lệ hoặc kích thước vượt quá 5MB' })
+  async uploadAvatar(
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @UploadedFile() file?: Express.Multer.File,
+  ): Promise<User> {
+    if (!file) {
+      throw new BadRequestException('Vui lòng chọn tệp hình ảnh để tải lên');
+    }
+    const avatarUrl = `/uploads/avatars/${file.filename}`;
+    return this.usersService.updateAvatar(currentUser.id, avatarUrl);
+  }
+
+  @Patch('profile')
+  @Roles(UserRole.ADMIN, UserRole.PM, UserRole.MEMBER)
+  @ApiOperation({ summary: 'Người dùng cập nhật thông tin hồ sơ của chính mình' })
+  @ApiResponse({ status: 200, description: 'Cập nhật hồ sơ thành công' })
+  async updateProfile(
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Body() updateUserDto: UpdateUserDto,
+  ): Promise<User> {
+    return this.usersService.update(currentUser.id, {
+      fullName: updateUserDto.fullName,
+      phone: updateUserDto.phone,
+      avatarUrl: updateUserDto.avatarUrl,
+    });
   }
 
   @Get(':id')

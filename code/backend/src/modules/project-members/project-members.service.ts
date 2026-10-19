@@ -4,6 +4,8 @@ import {
   ConflictException,
   ForbiddenException,
   BadRequestException,
+  Logger,
+  OnApplicationBootstrap,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -19,7 +21,9 @@ import {
 } from '../../common/constants/system.constant';
 
 @Injectable()
-export class ProjectMembersService {
+export class ProjectMembersService implements OnApplicationBootstrap {
+  private readonly logger = new Logger(ProjectMembersService.name);
+
   constructor(
     @InjectRepository(ProjectMember)
     private readonly memberRepository: Repository<ProjectMember>,
@@ -28,6 +32,28 @@ export class ProjectMembersService {
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
   ) {}
+
+  async onApplicationBootstrap(): Promise<void> {
+    // Tự động dọn dẹp các tài khoản Admin khỏi bảng project_members
+    // vì Admin mặc định có toàn quyền trên toàn hệ thống và không tham gia với tư cách thành viên dự án
+    const adminUsers = await this.userRepository.find({
+      where: { role: UserRole.ADMIN },
+    });
+    if (adminUsers.length > 0) {
+      const adminIds = adminUsers.map((u) => u.id);
+      const deleteResult = await this.memberRepository
+        .createQueryBuilder()
+        .delete()
+        .from(ProjectMember)
+        .where('userId IN (:...adminIds)', { adminIds })
+        .execute();
+      if (deleteResult.affected && deleteResult.affected > 0) {
+        this.logger.log(
+          `Đã dọn dẹp ${deleteResult.affected} bản ghi Admin khỏi danh sách thành viên dự án (project_members).`,
+        );
+      }
+    }
+  }
 
   async getMembers(
     projectId: number,
@@ -57,6 +83,9 @@ export class ProjectMembersService {
       .createQueryBuilder('pm')
       .leftJoinAndSelect('pm.user', 'user')
       .where('pm.projectId = :projectId', { projectId })
+      .andWhere('(user.role IS NULL OR user.role != :adminRole)', {
+        adminRole: UserRole.ADMIN,
+      })
       .orderBy('pm.roleInProject', 'ASC')
       .addOrderBy('pm.joinedAt', 'ASC')
       .getMany();
@@ -95,6 +124,13 @@ export class ProjectMembersService {
       );
     }
 
+    // Nghiệp vụ: Loại bỏ Admin khỏi danh sách thêm vào dự án
+    if (targetUser.role === UserRole.ADMIN) {
+      throw new BadRequestException(
+        'Không thể thêm Quản trị viên hệ thống làm thành viên dự án. Quản trị viên mặc định đã có toàn quyền trên mọi dự án.',
+      );
+    }
+
     const existingMember = await this.memberRepository.findOne({
       where: { projectId, userId: addMemberDto.userId },
     });
@@ -105,10 +141,16 @@ export class ProjectMembersService {
       );
     }
 
+    // Tự động phân cấp vai trò trong dự án: PM nhận vai trò LEAD, Member nhận vai trò MEMBER
+    const autoRole =
+      targetUser.role === UserRole.PM
+        ? ProjectMemberRole.LEAD
+        : ProjectMemberRole.MEMBER;
+
     const member = this.memberRepository.create({
       projectId,
       userId: addMemberDto.userId,
-      roleInProject: addMemberDto.roleInProject || ProjectMemberRole.MEMBER,
+      roleInProject: autoRole,
     });
 
     const saved = await this.memberRepository.save(member);

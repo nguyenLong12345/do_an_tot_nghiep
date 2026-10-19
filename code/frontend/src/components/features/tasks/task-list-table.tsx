@@ -23,6 +23,7 @@ interface TaskListTableProps {
   onDeleteTask: (taskId: number) => void;
   canEdit: boolean;
   canDelete: boolean;
+  showProjectColumn?: boolean;
 }
 
 export const TaskListTable: React.FC<TaskListTableProps> = ({
@@ -33,29 +34,38 @@ export const TaskListTable: React.FC<TaskListTableProps> = ({
   onDeleteTask,
   canEdit,
   canDelete,
+  showProjectColumn = false,
 }) => {
   const columns: ColumnsType<Task> = [
-    {
-      title: 'Mã',
-      dataIndex: 'id',
-      key: 'id',
-      width: 80,
-      render: (id: number) => (
-        <Tag
-          style={{
-            fontFamily: 'monospace',
-            fontWeight: 700,
-            fontSize: 12,
-            padding: '1px 6px',
-            backgroundColor: '#f1f5f9',
-            borderColor: '#cbd5e1',
-            color: '#334155',
-          }}
-        >
-          #{id}
-        </Tag>
-      ),
-    },
+
+    ...(showProjectColumn
+      ? [
+          {
+            title: 'Dự Án',
+            key: 'project',
+            width: 140,
+            render: (_: any, record: Task) =>
+              record.project ? (
+                <Tooltip title={record.project.name}>
+                  <Tag
+                    color="blue"
+                    style={{
+                      fontWeight: 600,
+                      borderRadius: 4,
+                      padding: '1px 8px',
+                    }}
+                  >
+                    {record.project.code}
+                  </Tag>
+                </Tooltip>
+              ) : (
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  -
+                </Text>
+              ),
+          },
+        ]
+      : []),
     {
       title: 'Tiêu Đề Công Việc',
       dataIndex: 'title',
@@ -149,9 +159,9 @@ export const TaskListTable: React.FC<TaskListTableProps> = ({
       },
     },
     {
-      title: 'Thời Hạn',
-      key: 'dates',
-      width: 180,
+      title: 'Hạn Hoàn Thành',
+      key: 'dueDate',
+      width: 150,
       render: (_, record: Task) => {
         const isOverdue =
           record.dueDate &&
@@ -160,23 +170,22 @@ export const TaskListTable: React.FC<TaskListTableProps> = ({
 
         return (
           <div style={{ fontSize: 12, lineHeight: 1.4 }}>
-            <div style={{ color: '#475569' }}>
-              <CalendarOutlined style={{ marginRight: 6, color: '#94a3b8' }} />
-              <span>
-                {record.startDate
-                  ? new Date(record.startDate).toLocaleDateString('vi-VN')
-                  : '---'}
-              </span>
-              {' → '}
-              <span
+            <div
+              style={{
+                color: isOverdue ? '#dc2626' : '#475569',
+                fontWeight: isOverdue ? 600 : 400,
+              }}
+            >
+              <CalendarOutlined
                 style={{
-                  color: isOverdue ? '#dc2626' : '#475569',
-                  fontWeight: isOverdue ? 600 : 400,
+                  marginRight: 6,
+                  color: isOverdue ? '#dc2626' : '#94a3b8',
                 }}
-              >
+              />
+              <span>
                 {record.dueDate
                   ? new Date(record.dueDate).toLocaleDateString('vi-VN')
-                  : '---'}
+                  : 'Không có hạn'}
               </span>
             </div>
             {isOverdue && (

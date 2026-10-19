@@ -368,14 +368,7 @@ export const DashboardPage: React.FC = () => {
         <Col xs={24} lg={16}>
           {/* Projects Overview */}
           <Card
-            title={
-              <Space>
-                <ProjectOutlined style={{ color: '#1677ff' }} />
-                <span style={{ fontWeight: 600, color: '#0f172a' }}>
-                  Tiến Độ Dự Án Trọng Điểm
-                </span>
-              </Space>
-            }
+            title="Tiến Độ Dự Án Trọng Điểm"
             extra={
               <Button
                 type="link"
@@ -473,14 +466,7 @@ export const DashboardPage: React.FC = () => {
         <Col xs={24} lg={8}>
           {/* Recent Activity Trail */}
           <Card
-            title={
-              <Space>
-                <ClockCircleOutlined style={{ color: '#1677ff' }} />
-                <span style={{ fontWeight: 600, color: '#0f172a' }}>
-                  Nhật Ký Hoạt Động Gần Đây
-                </span>
-              </Space>
-            }
+            title="Nhật Ký Hoạt Động Gần Đây"
             style={{
               borderRadius: 8,
               border: '1px solid #e2e8f0',

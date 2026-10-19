@@ -1,0 +1,11 @@
+# Bỏ qua tất cả mọi thứ trong thư mục gốc
+/*
+
+# Ngoại trừ thư mục code, docs, .agent và AGENTS.md
+!/code/
+!/docs/
+!/.agent/
+!/AGENTS.md
+!/.gitignore
+
+

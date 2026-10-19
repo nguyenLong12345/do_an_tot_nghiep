@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Card, Form, Input, Button, Typography, Alert } from 'antd';
-import { MailOutlined, ArrowLeftOutlined, SendOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, SendOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { authService } from '../../services/auth.service';
 import type { ForgotPasswordPayload } from '../../types/auth';
@@ -87,7 +87,6 @@ export const ForgotPasswordPage: React.FC = () => {
           ]}
         >
           <Input
-            prefix={<MailOutlined style={{ color: '#94a3b8' }} />}
             placeholder="user@htqlcv.com"
             size="large"
           />
