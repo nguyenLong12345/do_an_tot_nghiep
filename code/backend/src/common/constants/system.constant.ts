@@ -1,0 +1,133 @@
+export const SYSTEM_CONSTANTS = {
+  DEFAULT_PORT: 3000,
+  DEFAULT_PAGE: 1,
+  DEFAULT_LIMIT: 10,
+  DEFAULT_SALT_ROUNDS: 10,
+  DEFAULT_TOKEN_EXPIRATION_MINUTES: 15,
+  API_PREFIX: 'api/v1',
+  SWAGGER_PATH: 'api/docs',
+  MIN_PASSWORD_LENGTH: 6,
+  SECURE_SMTP_PORT: 465,
+  RESET_TOKEN_BYTES: 32,
+  SECONDS_PER_MINUTE: 60,
+  MS_PER_SECOND: 1000,
+  MAX_PROJECT_NAME_LENGTH: 255,
+  MAX_PROJECT_CODE_LENGTH: 50,
+  MAX_TASK_TITLE_LENGTH: 255,
+} as const;
+
+export enum UserRole {
+  ADMIN = 'ADMIN',
+  PM = 'PM',
+  MEMBER = 'MEMBER',
+}
+
+export enum UserStatus {
+  ACTIVE = 'ACTIVE',
+  INACTIVE = 'INACTIVE',
+}
+
+export enum ProjectStatus {
+  PLANNING = 'PLANNING',
+  IN_PROGRESS = 'IN_PROGRESS',
+  COMPLETED = 'COMPLETED',
+  ON_HOLD = 'ON_HOLD',
+  CANCELLED = 'CANCELLED',
+}
+
+export enum TaskStatus {
+  TODO = 'TODO',
+  IN_PROGRESS = 'IN_PROGRESS',
+  DONE = 'DONE',
+}
+
+export enum TaskPriority {
+  LOW = 'LOW',
+  MEDIUM = 'MEDIUM',
+  HIGH = 'HIGH',
+  URGENT = 'URGENT',
+}
+
+export enum MilestoneStatus {
+  PENDING = 'PENDING',
+  IN_PROGRESS = 'IN_PROGRESS',
+  COMPLETED = 'COMPLETED',
+}
+
+export enum ExtensionStatus {
+  PENDING = 'PENDING',
+  APPROVED = 'APPROVED',
+  REJECTED = 'REJECTED',
+}
+
+export enum ProjectMemberRole {
+  LEAD = 'LEAD',
+  MEMBER = 'MEMBER',
+}
+
+export enum NotificationType {
+  TASK_CREATED = 'TASK_CREATED',
+  TASK_ASSIGNED = 'TASK_ASSIGNED',
+  TASK_STATUS_CHANGED = 'TASK_STATUS_CHANGED',
+  DEADLINE_CHANGED = 'DEADLINE_CHANGED',
+  DEADLINE_REQUEST = 'DEADLINE_REQUEST',
+  DEADLINE_APPROVED = 'DEADLINE_APPROVED',
+  DEADLINE_REJECTED = 'DEADLINE_REJECTED',
+  COMMENT_ADDED = 'COMMENT_ADDED',
+  PROJECT_ADDED = 'PROJECT_ADDED',
+  PROJECT_UPDATED = 'PROJECT_UPDATED',
+  SYSTEM = 'SYSTEM',
+}
+
+export enum ReferenceType {
+  TASK = 'TASK',
+  PROJECT = 'PROJECT',
+  EXTENSION = 'EXTENSION',
+  SYSTEM = 'SYSTEM',
+}
+
+export enum ActivityAction {
+  CREATE = 'CREATE',
+  UPDATE = 'UPDATE',
+  DELETE = 'DELETE',
+  STATUS_CHANGE = 'STATUS_CHANGE',
+  ASSIGN = 'ASSIGN',
+  APPROVE = 'APPROVE',
+  REJECT = 'REJECT',
+}
+
+export enum ActivityEntityType {
+  PROJECT = 'PROJECT',
+  TASK = 'TASK',
+  EXTENSION = 'EXTENSION',
+  MEMBER = 'MEMBER',
+  COMMENT = 'COMMENT',
+  ROADMAP = 'ROADMAP',
+  MILESTONE = 'MILESTONE',
+  USER = 'USER',
+  FILE = 'FILE',
+}
+
+const MAX_FILE_SIZE_BYTES = 20971520; // 20MB
+
+export const FILE_UPLOAD_CONFIG = {
+  MAX_FILE_SIZE: MAX_FILE_SIZE_BYTES,
+  UPLOAD_DESTINATION: './uploads/projects',
+  ALLOWED_MIME_TYPES: [
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.ms-powerpoint',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'image/png',
+    'image/jpeg',
+    'image/webp',
+    'application/zip',
+    'application/x-zip-compressed',
+    'application/x-rar-compressed',
+    'text/plain',
+    'text/csv',
+  ],
+} as const;

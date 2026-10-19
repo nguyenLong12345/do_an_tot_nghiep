@@ -1,0 +1,457 @@
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+  BadRequestException,
+  Logger,
+  OnApplicationBootstrap,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, In } from 'typeorm';
+import { Task } from './entities/task.entity';
+import { Project } from '../projects/entities/project.entity';
+import { ProjectMember } from '../project-members/entities/project-member.entity';
+import { User } from '../users/entities/user.entity';
+import { CreateTaskDto } from './dto/create-task.dto';
+import { UpdateTaskDto } from './dto/update-task.dto';
+import { UpdateTaskStatusDto } from './dto/update-task-status.dto';
+import { QueryTaskDto } from './dto/query-task.dto';
+import {
+  TaskPriority,
+  TaskStatus,
+  UserRole,
+  UserStatus,
+} from '../../common/constants/system.constant';
+import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
+
+@Injectable()
+export class TasksService implements OnApplicationBootstrap {
+  private readonly logger = new Logger(TasksService.name);
+
+  constructor(
+    @InjectRepository(Task)
+    private readonly taskRepository: Repository<Task>,
+    @InjectRepository(Project)
+    private readonly projectRepository: Repository<Project>,
+    @InjectRepository(ProjectMember)
+    private readonly memberRepository: Repository<ProjectMember>,
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
+  ) {}
+
+  async onApplicationBootstrap(): Promise<void> {
+    await this.seedInitialTasks();
+  }
+
+  private async seedInitialTasks(): Promise<void> {
+    const count = await this.taskRepository.count();
+    if (count === 0) {
+      this.logger.log('Cơ sở dữ liệu công việc trống. Đang khởi tạo dữ liệu task mẫu...');
+      const firstProject = await this.projectRepository.findOne({
+        where: { code: 'PRJ-ERP-2026' },
+      });
+
+      if (firstProject) {
+        const pmUser = await this.userRepository.findOne({ where: { role: UserRole.PM } });
+        const devUser = await this.userRepository.findOne({ where: { role: UserRole.MEMBER } });
+
+        const creatorId = pmUser ? pmUser.id : firstProject.managerId;
+        const assigneeDev = devUser ? [devUser] : [];
+        const assigneePm = pmUser ? [pmUser] : [];
+        const assigneeBoth = devUser && pmUser ? [devUser, pmUser] : assigneePm;
+
+        await this.taskRepository.save([
+          {
+            projectId: firstProject.id,
+            title: 'Khởi tạo cấu trúc phân hệ Task & Kanban Board',
+            description:
+              'Thiết kế bảng dữ liệu tasks trong CSDL MySQL, tạo DTO validation và REST API Swagger.',
+            status: TaskStatus.DONE,
+            priority: TaskPriority.HIGH,
+            assigneeId: creatorId,
+            assignees: assigneePm,
+            creatorId,
+            startDate: '2026-10-01',
+            dueDate: '2026-10-05',
+            completedAt: new Date('2026-10-05T10:00:00Z'),
+          },
+          {
+            projectId: firstProject.id,
+            title: 'Tích hợp thư viện kéo thả thẻ Kanban tương tác',
+            description:
+              'Xây dựng 3 cột TODO, IN_PROGRESS, DONE với animation mượt mà, hỗ trợ cập nhật trạng thái tức thì.',
+            status: TaskStatus.IN_PROGRESS,
+            priority: TaskPriority.URGENT,
+            assigneeId: devUser?.id || creatorId,
+            assignees: assigneeDev,
+            creatorId,
+            startDate: '2026-10-06',
+            dueDate: '2026-10-12',
+          },
+          {
+            projectId: firstProject.id,
+            title: 'Tách biệt Tab Bảng Kanban và Tab Danh Sách Task',
+            description:
+              'Cung cấp trải nghiệm theo dõi tiến độ đa góc nhìn: dạng bảng thông tin chi tiết và dạng thẻ Kanban.',
+            status: TaskStatus.IN_PROGRESS,
+            priority: TaskPriority.HIGH,
+            assigneeId: devUser?.id || creatorId,
+            assignees: assigneeBoth,
+            creatorId,
+            startDate: '2026-10-07',
+            dueDate: '2026-10-14',
+          },
+          {
+            projectId: firstProject.id,
+            title: 'Viết tài liệu kiểm thử chức năng phân quyền Task',
+            description:
+              'Kiểm tra quyền cập nhật của Assignee trên công việc của mình và toàn quyền của PM/Admin.',
+            status: TaskStatus.TODO,
+            priority: TaskPriority.MEDIUM,
+            assigneeId: devUser?.id || creatorId,
+            assignees: assigneeDev,
+            creatorId,
+            startDate: '2026-10-15',
+            dueDate: '2026-10-20',
+          },
+          {
+            projectId: firstProject.id,
+            title: 'Nghiên cứu tích hợp hệ thống Comment & Xin gia hạn deadline',
+            description:
+              'Chuẩn bị đặc tả nghiệp vụ luồng xin gia hạn hạn chót và trao đổi bình luận thời gian thực.',
+            status: TaskStatus.TODO,
+            priority: TaskPriority.LOW,
+            assigneeId: creatorId,
+            assignees: assigneePm,
+            creatorId,
+            startDate: '2026-10-20',
+            dueDate: '2026-10-25',
+          },
+        ]);
+        this.logger.log('Khởi tạo thành công 5 công việc mẫu cho dự án PRJ-ERP-2026.');
+      }
+    } else {
+      // Tự động đồng bộ các task hiện có sang quan hệ ManyToMany task_assignees
+      const existingTasks = await this.taskRepository.find({
+        relations: { assignees: true },
+      });
+      for (const t of existingTasks) {
+        if ((!t.assignees || t.assignees.length === 0) && t.assigneeId) {
+          const user = await this.userRepository.findOne({ where: { id: t.assigneeId } });
+          if (user) {
+            t.assignees = [user];
+            await this.taskRepository.save(t);
+          }
+        }
+      }
+    }
+  }
+
+  async findByProject(
+    projectId: number,
+    query: QueryTaskDto,
+    currentUser: AuthenticatedUser,
+  ): Promise<Task[]> {
+    const project = await this.projectRepository.findOne({
+      where: { id: projectId },
+    });
+
+    if (!project) {
+      throw new NotFoundException(`Không tìm thấy dự án có mã ID #${projectId}`);
+    }
+
+    // Kiểm tra quyền truy cập dự án
+    if (currentUser.role !== UserRole.ADMIN) {
+      const isManager = project.managerId === currentUser.id;
+      const isMember = await this.memberRepository.findOne({
+        where: { projectId, userId: currentUser.id },
+      });
+
+      if (!isManager && !isMember) {
+        throw new ForbiddenException('Bạn không có quyền xem công việc của dự án này');
+      }
+    }
+
+    const qb = this.taskRepository
+      .createQueryBuilder('task')
+      .leftJoinAndSelect('task.assignees', 'assignees')
+      .leftJoinAndSelect('task.assignee', 'assignee')
+      .leftJoinAndSelect('task.creator', 'creator')
+      .where('task.projectId = :projectId', { projectId });
+
+    if (query.status) {
+      qb.andWhere('task.status = :status', { status: query.status });
+    }
+
+    if (query.priority) {
+      qb.andWhere('task.priority = :priority', { priority: query.priority });
+    }
+
+    if (query.assigneeId) {
+      qb.andWhere(
+        '(task.assigneeId = :assigneeId OR EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id = task.id AND ta.user_id = :assigneeId))',
+        { assigneeId: query.assigneeId },
+      );
+    }
+
+    if (query.milestoneId) {
+      qb.andWhere('task.milestoneId = :milestoneId', { milestoneId: query.milestoneId });
+    }
+
+    if (query.search && query.search.trim()) {
+      const keyword = `%${query.search.trim()}%`;
+      qb.andWhere(
+        '(task.title LIKE :keyword OR task.description LIKE :keyword)',
+        { keyword },
+      );
+    }
+
+    qb.orderBy('task.createdAt', 'DESC');
+
+    return qb.getMany();
+  }
+
+  async findOne(id: number, currentUser: AuthenticatedUser): Promise<Task> {
+    const task = await this.taskRepository.findOne({
+      where: { id },
+      relations: { project: true, assignees: true, assignee: true, creator: true },
+    });
+
+    if (!task) {
+      throw new NotFoundException(`Không tìm thấy công việc có mã ID #${id}`);
+    }
+
+    // Kiểm tra quyền truy cập dự án
+    if (currentUser.role !== UserRole.ADMIN) {
+      const isManager = task.project.managerId === currentUser.id;
+      const isMember = await this.memberRepository.findOne({
+        where: { projectId: task.projectId, userId: currentUser.id },
+      });
+
+      if (!isManager && !isMember) {
+        throw new ForbiddenException('Bạn không có quyền xem công việc này');
+      }
+    }
+
+    return task;
+  }
+
+  async create(
+    projectId: number,
+    createTaskDto: CreateTaskDto,
+    currentUser: AuthenticatedUser,
+  ): Promise<Task> {
+    const project = await this.projectRepository.findOne({
+      where: { id: projectId },
+    });
+
+    if (!project) {
+      throw new NotFoundException(`Không tìm thấy dự án có mã ID #${projectId}`);
+    }
+
+    // Quyền: Chỉ Admin hoặc PM của dự án mới được tạo task
+    if (
+      currentUser.role !== UserRole.ADMIN &&
+      project.managerId !== currentUser.id
+    ) {
+      throw new ForbiddenException(
+        'Chỉ Quản trị viên hoặc Quản lý dự án mới có quyền tạo công việc',
+      );
+    }
+
+    // Trích xuất danh sách ID người thực hiện (hỗ trợ nhiều người và đơn người)
+    let targetAssigneeIds: number[] = [];
+    if (Array.isArray(createTaskDto.assigneeIds)) {
+      targetAssigneeIds = [...new Set(createTaskDto.assigneeIds)];
+    } else if (createTaskDto.assigneeId) {
+      targetAssigneeIds = [createTaskDto.assigneeId];
+    }
+
+    let assignees: User[] = [];
+    if (targetAssigneeIds.length > 0) {
+      assignees = await this.userRepository.find({
+        where: { id: In(targetAssigneeIds), status: UserStatus.ACTIVE },
+      });
+      if (assignees.length !== targetAssigneeIds.length) {
+        throw new NotFoundException('Một hoặc nhiều người được phân công không tồn tại hoặc đã bị khóa');
+      }
+
+      const members = await this.memberRepository.find({
+        where: { projectId, userId: In(targetAssigneeIds) },
+      });
+      if (members.length !== targetAssigneeIds.length) {
+        throw new BadRequestException('Một hoặc nhiều người được phân công chưa tham gia vào dự án này');
+      }
+    }
+
+    const status = createTaskDto.status || TaskStatus.TODO;
+    const task = this.taskRepository.create({
+      projectId,
+      title: createTaskDto.title.trim(),
+      description: createTaskDto.description?.trim(),
+      priority: createTaskDto.priority || TaskPriority.MEDIUM,
+      status,
+      assigneeId: targetAssigneeIds[0] ?? null,
+      assignees,
+      milestoneId: createTaskDto.milestoneId,
+      startDate: createTaskDto.startDate,
+      dueDate: createTaskDto.dueDate,
+      creatorId: currentUser.id,
+      completedAt: status === TaskStatus.DONE ? new Date() : undefined,
+    });
+
+    const saved = await this.taskRepository.save(task);
+    return this.findOne(saved.id, currentUser);
+  }
+
+  async update(
+    id: number,
+    updateTaskDto: UpdateTaskDto,
+    currentUser: AuthenticatedUser,
+  ): Promise<Task> {
+    const task = await this.taskRepository.findOne({
+      where: { id },
+      relations: { project: true, assignees: true },
+    });
+
+    if (!task) {
+      throw new NotFoundException(`Không tìm thấy công việc có mã ID #${id}`);
+    }
+
+    // Quyền: Chỉ Admin hoặc PM của dự án mới được chỉnh sửa toàn diện task
+    if (
+      currentUser.role !== UserRole.ADMIN &&
+      task.project.managerId !== currentUser.id
+    ) {
+      throw new ForbiddenException(
+        'Chỉ Quản trị viên hoặc Quản lý dự án mới có quyền chỉnh sửa công việc',
+      );
+    }
+
+    let targetAssigneeIds: number[] | null = null;
+    if (Array.isArray(updateTaskDto.assigneeIds)) {
+      targetAssigneeIds = [...new Set(updateTaskDto.assigneeIds)];
+    } else if (updateTaskDto.assigneeId !== undefined) {
+      targetAssigneeIds = updateTaskDto.assigneeId === null ? [] : [updateTaskDto.assigneeId];
+    }
+
+    if (targetAssigneeIds !== null) {
+      if (targetAssigneeIds.length === 0) {
+        task.assignees = [];
+        task.assigneeId = undefined;
+      } else {
+        const assignees = await this.userRepository.find({
+          where: { id: In(targetAssigneeIds), status: UserStatus.ACTIVE },
+        });
+        if (assignees.length !== targetAssigneeIds.length) {
+          throw new NotFoundException('Một hoặc nhiều người được phân công không tồn tại hoặc đã bị khóa');
+        }
+
+        const members = await this.memberRepository.find({
+          where: { projectId: task.projectId, userId: In(targetAssigneeIds) },
+        });
+        if (members.length !== targetAssigneeIds.length) {
+          throw new BadRequestException('Một hoặc nhiều người được phân công chưa tham gia vào dự án này');
+        }
+
+        task.assignees = assignees;
+        task.assigneeId = assignees[0]?.id;
+      }
+    }
+
+    if (updateTaskDto.title) {
+      task.title = updateTaskDto.title.trim();
+    }
+    if (updateTaskDto.description !== undefined) {
+      task.description = updateTaskDto.description?.trim();
+    }
+    if (updateTaskDto.priority) {
+      task.priority = updateTaskDto.priority;
+    }
+    if (updateTaskDto.startDate !== undefined) {
+      task.startDate = updateTaskDto.startDate;
+    }
+    if (updateTaskDto.dueDate !== undefined) {
+      task.dueDate = updateTaskDto.dueDate;
+    }
+    if (updateTaskDto.milestoneId !== undefined) {
+      task.milestoneId = updateTaskDto.milestoneId ?? undefined;
+    }
+
+    if (updateTaskDto.status && updateTaskDto.status !== task.status) {
+      if (updateTaskDto.status === TaskStatus.DONE) {
+        task.completedAt = new Date();
+      } else {
+        task.completedAt = undefined;
+      }
+      task.status = updateTaskDto.status;
+    }
+
+    await this.taskRepository.save(task);
+    return this.findOne(id, currentUser);
+  }
+
+  async updateStatus(
+    id: number,
+    updateStatusDto: UpdateTaskStatusDto,
+    currentUser: AuthenticatedUser,
+  ): Promise<Task> {
+    const task = await this.taskRepository.findOne({
+      where: { id },
+      relations: { project: true, assignees: true },
+    });
+
+    if (!task) {
+      throw new NotFoundException(`Không tìm thấy công việc có mã ID #${id}`);
+    }
+
+    // Phân quyền theo quyết định thống nhất:
+    // Admin, PM quản lý dự án, HOẶC bất kỳ Assignee nào được giao công việc này
+    const isAdmin = currentUser.role === UserRole.ADMIN;
+    const isManager = task.project.managerId === currentUser.id;
+    const isAssignee =
+      task.assignees?.some((a) => a.id === currentUser.id) ||
+      task.assigneeId === currentUser.id;
+
+    if (!isAdmin && !isManager && !isAssignee) {
+      throw new ForbiddenException(
+        'Bạn chỉ có quyền cập nhật trạng thái các công việc được giao cho chính mình',
+      );
+    }
+
+    if (updateStatusDto.status !== task.status) {
+      if (updateStatusDto.status === TaskStatus.DONE) {
+        task.completedAt = new Date();
+      } else {
+        task.completedAt = undefined;
+      }
+      task.status = updateStatusDto.status;
+      await this.taskRepository.save(task);
+    }
+
+    return this.findOne(id, currentUser);
+  }
+
+  async remove(id: number, currentUser: AuthenticatedUser): Promise<void> {
+    const task = await this.taskRepository.findOne({
+      where: { id },
+      relations: { project: true },
+    });
+
+    if (!task) {
+      throw new NotFoundException(`Không tìm thấy công việc có mã ID #${id}`);
+    }
+
+    // Quyền: Chỉ Admin hoặc PM của dự án mới được xóa task
+    if (
+      currentUser.role !== UserRole.ADMIN &&
+      task.project.managerId !== currentUser.id
+    ) {
+      throw new ForbiddenException(
+        'Chỉ Quản trị viên hoặc Quản lý dự án mới có quyền xóa công việc',
+      );
+    }
+
+    await this.taskRepository.remove(task);
+  }
+}
