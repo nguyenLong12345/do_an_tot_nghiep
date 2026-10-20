@@ -15,7 +15,6 @@ import { milestoneService } from '../../../services/milestone.service';
 import {
   MilestoneStatus,
   type Milestone,
-  type Roadmap,
   type CreateMilestonePayload,
   type UpdateMilestonePayload,
 } from '../../../types/roadmap';
@@ -35,7 +34,6 @@ interface MilestoneFormModalProps {
   onCancel: () => void;
   onSuccess: () => void;
   projectId: number;
-  roadmaps: Roadmap[];
   initialData?: Milestone | null;
   defaultRoadmapId?: number;
 }
@@ -45,7 +43,6 @@ export const MilestoneFormModal: React.FC<MilestoneFormModalProps> = ({
   onCancel,
   onSuccess,
   projectId,
-  roadmaps,
   initialData,
   defaultRoadmapId,
 }) => {
@@ -175,17 +172,6 @@ export const MilestoneFormModal: React.FC<MilestoneFormModalProps> = ({
             </Form.Item>
           </Col>
         </Row>
-
-        <Form.Item label="Giai đoạn lộ trình (Roadmap Phase)" name="roadmapId">
-          <Select
-            allowClear
-            placeholder="Gắn vào giai đoạn lộ trình (tùy chọn)"
-            options={roadmaps.map((r) => ({
-              value: r.id,
-              label: r.title,
-            }))}
-          />
-        </Form.Item>
       </Form>
     </Modal>
   );

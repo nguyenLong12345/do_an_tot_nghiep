@@ -12,6 +12,7 @@ import { ProjectsPage } from '../pages/projects/projects-page';
 import { ProjectDetailPage } from '../pages/projects/project-detail-page';
 import { TasksPage } from '../pages/tasks/tasks-page';
 import { ProfilePage } from '../pages/profile/profile-page';
+import { NotificationsPage } from '../pages/notifications/notifications-page';
 import { ChangePasswordPage } from '../pages/profile/change-password-page';
 import { UserRole } from '../types/auth';
 
@@ -32,6 +33,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/projects/:id" element={<ProjectDetailPage />} />
           <Route path="/tasks" element={<TasksPage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/change-password" element={<ChangePasswordPage />} />
           

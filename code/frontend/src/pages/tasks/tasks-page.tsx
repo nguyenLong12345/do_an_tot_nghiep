@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Card,
   Row,
@@ -53,6 +54,10 @@ export const TasksPage: React.FC = () => {
 
   // View mode: kanban or table
   const [viewMode, setViewMode] = useState<'kanban' | 'table'>('kanban');
+
+  // Query params (đọc taskId từ URL khi click vào thông báo)
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlTaskId = searchParams.get('taskId');
 
   // Task data & state
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -136,6 +141,28 @@ export const TasksPage: React.FC = () => {
   useEffect(() => {
     fetchTasks();
   }, [fetchTasks]);
+
+  // Tự động mở chi tiết công việc nếu có param taskId trên URL (ví dụ từ thông báo)
+  useEffect(() => {
+    if (urlTaskId) {
+      const targetId = Number(urlTaskId);
+      const found = tasks.find((t) => t.id === targetId);
+      if (found) {
+        setViewingTask(found);
+        setIsDetailModalOpen(true);
+      } else {
+        taskService
+          .getTask(targetId)
+          .then((res) => {
+            if (res.data) {
+              setViewingTask(res.data);
+              setIsDetailModalOpen(true);
+            }
+          })
+          .catch(() => {});
+      }
+    }
+  }, [urlTaskId, tasks]);
 
   // Danh sách nhân sự để lọc (tổng hợp từ các dự án đã tải)
   const assigneeOptions = useMemo(() => {
@@ -581,6 +608,11 @@ export const TasksPage: React.FC = () => {
         onClose={() => {
           setIsDetailModalOpen(false);
           setViewingTask(null);
+          if (searchParams.get('taskId')) {
+            const nextParams = new URLSearchParams(searchParams);
+            nextParams.delete('taskId');
+            setSearchParams(nextParams, { replace: true });
+          }
         }}
         task={viewingTask}
         canEdit={isAdmin || isPM}

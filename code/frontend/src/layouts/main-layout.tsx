@@ -8,15 +8,12 @@ import {
   Space,
   Typography,
   Tag,
-  Badge,
-  Tooltip,
 } from 'antd';
 import type { MenuProps } from 'antd';
 import {
   DashboardOutlined,
   ProjectOutlined,
   TeamOutlined,
-  BellOutlined,
   LogoutOutlined,
   UserOutlined,
   KeyOutlined,
@@ -24,10 +21,12 @@ import {
   MenuUnfoldOutlined,
   AppstoreOutlined,
   CheckSquareOutlined,
+  BellOutlined,
 } from '@ant-design/icons';
 import { useAuth } from '../hooks/use-auth';
 import { UserRole } from '../types/auth';
 import { UserAvatar } from '../components/common/user-avatar';
+import { NotificationBell } from '../components/features/notifications/notification-bell';
 
 const { Header, Sider, Content } = Layout;
 const { Text } = Typography;
@@ -69,6 +68,12 @@ export const MainLayout: React.FC = () => {
       label: role === UserRole.MEMBER ? 'Công việc của tôi' : 'Quản lý công việc',
       onClick: () => navigate('/tasks'),
     },
+    {
+      key: '/notifications',
+      icon: <BellOutlined style={{ fontSize: 16 }} />,
+      label: 'Thông báo',
+      onClick: () => navigate('/notifications'),
+    },
     ...(role === UserRole.ADMIN
       ? [
           {
@@ -102,6 +107,12 @@ export const MainLayout: React.FC = () => {
       icon: <UserOutlined />,
       label: 'Hồ sơ cá nhân',
       onClick: () => navigate('/profile'),
+    },
+    {
+      key: 'notifications',
+      icon: <BellOutlined />,
+      label: 'Thông báo cá nhân',
+      onClick: () => navigate('/notifications'),
     },
     {
       key: 'change-password',
@@ -274,17 +285,8 @@ export const MainLayout: React.FC = () => {
           />
 
           <Space size={16} align="center">
-            {/* Notification Bell */}
-            <Tooltip title="Thông báo hệ thống">
-              <Badge count={0} size="small" offset={[-2, 4]}>
-                <Button
-                  type="text"
-                  shape="circle"
-                  icon={<BellOutlined style={{ fontSize: 16, color: '#475569' }} />}
-                  style={{ width: 36, height: 36 }}
-                />
-              </Badge>
-            </Tooltip>
+            {/* Realtime Notification Bell */}
+            <NotificationBell />
 
             {/* User Profile Dropdown */}
             <Dropdown menu={{ items: userMenuItems }} placement="bottomRight" arrow>

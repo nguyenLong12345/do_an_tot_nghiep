@@ -45,6 +45,7 @@ interface TaskFormModalProps {
   projectMembers: ProjectMember[];
   initialData?: Task | null;
   initialStatus?: TaskStatus;
+  initialMilestoneId?: number;
 }
 
 export const TaskFormModal: React.FC<TaskFormModalProps> = ({
@@ -55,6 +56,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
   projectMembers,
   initialData,
   initialStatus = TaskStatus.TODO,
+  initialMilestoneId,
 }) => {
   const [form] = Form.useForm<TaskFormValues>();
   const [loading, setLoading] = useState(false);
@@ -106,11 +108,11 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
           priority: TaskPriority.MEDIUM,
           status: initialStatus,
           assigneeIds: [],
-          milestoneId: undefined,
+          milestoneId: initialMilestoneId || undefined,
         });
       }
     }
-  }, [open, initialData, initialStatus, projectId, form]);
+  }, [open, initialData, initialStatus, initialMilestoneId, projectId, form]);
 
   const handleSubmit = async (values: TaskFormValues) => {
     setLoading(true);

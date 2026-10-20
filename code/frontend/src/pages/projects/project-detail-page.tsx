@@ -32,6 +32,7 @@ import {
   UnorderedListOutlined,
   ScheduleOutlined,
   FolderOpenOutlined,
+  HistoryOutlined,
   PlusOutlined,
   SearchOutlined,
   FieldTimeOutlined,
@@ -72,6 +73,7 @@ import { TaskFormModal } from '../../components/features/tasks/task-form-modal';
 import { TaskDetailModal } from '../../components/features/tasks/task-detail-modal';
 import { ProjectDocumentsTab } from '../../components/features/documents/project-documents-tab';
 import { ProjectRoadmapTab } from '../../components/features/roadmap/project-roadmap-tab';
+import { ProjectActivityTab } from '../../components/features/activity-logs/project-activity-tab';
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -1119,6 +1121,7 @@ export const ProjectDetailPage: React.FC = () => {
                   projectId={projectId}
                   projectManagerId={project.managerId}
                   members={members}
+                  onTaskClick={handleOpenTaskDetail}
                 />
               ),
             },
@@ -1137,6 +1140,16 @@ export const ProjectDetailPage: React.FC = () => {
                   members={members}
                 />
               ),
+            },
+            {
+              key: 'activity',
+              label: (
+                <Space size={6}>
+                  <HistoryOutlined />
+                  <span>Nhật Ký Hoạt Động</span>
+                </Space>
+              ),
+              children: <ProjectActivityTab projectId={projectId} />,
             },
           ]}
         />

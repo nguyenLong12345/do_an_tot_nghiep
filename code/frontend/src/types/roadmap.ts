@@ -1,3 +1,5 @@
+import type { Task } from './task';
+
 export const MilestoneStatus = {
   PENDING: 'PENDING',
   IN_PROGRESS: 'IN_PROGRESS',
@@ -41,6 +43,7 @@ export interface Milestone {
   createdAt: string;
   updatedAt: string;
   roadmap?: Roadmap;
+  tasks?: Task[];
   totalTasks?: number;
   doneTasks?: number;
   progressPercentage?: number;

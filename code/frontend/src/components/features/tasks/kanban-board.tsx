@@ -53,6 +53,8 @@ const columnsConfig: ColumnConfig[] = [
   },
 ];
 
+const DEFAULT_COLUMN_LIMIT = 20;
+
 export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   tasks,
   onStatusChange,
@@ -65,6 +67,34 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   onDeleteTask = () => {},
   showProjectTag = false,
 }) => {
+  // Giới hạn số lượng thẻ hiển thị trên mỗi cột để đảm bảo hiệu năng 60 FPS
+  const [columnLimits, setColumnLimits] = React.useState<Record<TaskStatus, number>>({
+    [TaskStatus.TODO]: DEFAULT_COLUMN_LIMIT,
+    [TaskStatus.IN_PROGRESS]: DEFAULT_COLUMN_LIMIT,
+    [TaskStatus.DONE]: DEFAULT_COLUMN_LIMIT,
+  });
+
+  const handleLoadMore = (status: TaskStatus) => {
+    setColumnLimits((prev) => ({
+      ...prev,
+      [status]: prev[status] + DEFAULT_COLUMN_LIMIT,
+    }));
+  };
+
+  const handleShowAll = (status: TaskStatus, total: number) => {
+    setColumnLimits((prev) => ({
+      ...prev,
+      [status]: total,
+    }));
+  };
+
+  const handleCollapse = (status: TaskStatus) => {
+    setColumnLimits((prev) => ({
+      ...prev,
+      [status]: DEFAULT_COLUMN_LIMIT,
+    }));
+  };
+
   const handleDragEnd = (result: DropResult) => {
     const { destination, source, draggableId } = result;
     if (!destination) return;
@@ -94,6 +124,10 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
       <Row gutter={16} style={{ minHeight: 600 }}>
         {columnsConfig.map((col) => {
           const colTasks = tasks.filter((t) => t.status === col.id);
+          const limit = columnLimits[col.id] || DEFAULT_COLUMN_LIMIT;
+          const visibleTasks = colTasks.slice(0, limit);
+          const hasMore = colTasks.length > limit;
+          const isExpanded = colTasks.length > DEFAULT_COLUMN_LIMIT && limit >= colTasks.length;
 
           return (
             <Col xs={24} md={8} key={col.id} style={{ marginBottom: 16 }}>
@@ -132,6 +166,11 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                       }}
                     />
                   </div>
+                  {colTasks.length > DEFAULT_COLUMN_LIMIT && (
+                    <Text type="secondary" style={{ fontSize: 11 }}>
+                      Hiển thị {visibleTasks.length}/{colTasks.length}
+                    </Text>
+                  )}
                 </div>
 
                 {/* Droppable Area */}
@@ -171,7 +210,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                           />
                         </div>
                       ) : (
-                        colTasks.map((task, index) => (
+                        visibleTasks.map((task, index) => (
                           <KanbanCard
                             key={task.id}
                             task={task}
@@ -190,6 +229,76 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                     </div>
                   )}
                 </Droppable>
+
+                {/* Progressive Loading Footer */}
+                {hasMore && (
+                  <div
+                    style={{
+                      padding: '8px 12px',
+                      textAlign: 'center',
+                      borderTop: '1px solid #e2e8f0',
+                      background: '#ffffff',
+                      display: 'flex',
+                      justifyContent: 'center',
+                      gap: 12,
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleLoadMore(col.id)}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: '#1677ff',
+                        fontSize: 12,
+                        fontWeight: 500,
+                        cursor: 'pointer',
+                        padding: '2px 6px',
+                      }}
+                    >
+                      + Tải thêm {Math.min(DEFAULT_COLUMN_LIMIT, colTasks.length - limit)} việc
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleShowAll(col.id, colTasks.length)}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: '#64748b',
+                        fontSize: 12,
+                        cursor: 'pointer',
+                        padding: '2px 6px',
+                      }}
+                    >
+                      Xem tất cả ({colTasks.length})
+                    </button>
+                  </div>
+                )}
+
+                {isExpanded && (
+                  <div
+                    style={{
+                      padding: '6px 12px',
+                      textAlign: 'center',
+                      borderTop: '1px solid #e2e8f0',
+                      background: '#ffffff',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleCollapse(col.id)}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: '#64748b',
+                        fontSize: 12,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Thu gọn về {DEFAULT_COLUMN_LIMIT} việc
+                    </button>
+                  </div>
+                )}
               </div>
             </Col>
           );
