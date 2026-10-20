@@ -1,10 +1,12 @@
 1. Source tổng
 ├── docs/
+│   ├── codegraph.md        # Bản đồ quan hệ mã nguồn toàn diện (End-to-End Code Graph)
 │   ├── srs.md/             # tài liệu đặc tả phần mềm
 │   ├── convention.md/                # quy tắc code
 │   ├── backlogs/         # chứa backlog
 │   │   ├── sprint1/           # chứa các user story, task
-│   │   └── sprint2/       # chứa các user story, task
+│   │   ├── sprint2/           # chứa các user story, task
+│   │   └── sprint3/           # chứa các user story, task (Roadmap, Milestones, Project Documents)
 │   ├── DB-erd/                # thiết kế db
 │   └── UI/UX style guideline/              # style front end
 │
@@ -106,7 +108,7 @@ backend /
 │       ├── activity-logs/
 │       ├── reports/
 │       ├── dashboard/
-│       └── uploads/
+│       └── uploads/                  # Xử lý upload tài liệu đính kèm dự án & avatar người dùng
 │
 ├── .env                              # Biến môi trường
 ├── nest-cli.json                     # Cấu hình của Nest CLI

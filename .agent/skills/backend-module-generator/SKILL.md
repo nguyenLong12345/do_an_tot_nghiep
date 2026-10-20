@@ -83,11 +83,13 @@ code/backend/src/modules/<module-name>/
    * `providers: [<Service>]`
    * `exports: [<Service>]` (nếu module khác cần gọi tới).
 2. Mở file [code/backend/src/app.module.ts](file:///d:/project-htqlcv/code/backend/src/app.module.ts) và thêm module mới vào mảng `imports`.
+3. Mở file [docs/codegraph.md](file:///d:/project-htqlcv/docs/codegraph.md) và cập nhật Module, Entity, Endpoint REST, Service mới vào Code Graph của dự án.
 
 ---
 
 ## 3. Danh Sách Kiểm Tra (Checklist)
 
+- [ ] Đã tra cứu vị trí module trong [docs/codegraph.md](file:///d:/project-htqlcv/docs/codegraph.md) trước khi code.
 - [ ] Tên file và folder tuân thủ nghiêm ngặt `kebab-case`.
 - [ ] Không có kiểu `any` trong code.
 - [ ] Controller không chứa logic truy vấn CSDL trực tiếp.
@@ -95,5 +97,6 @@ code/backend/src/modules/<module-name>/
 - [ ] Đã kiểm tra phân quyền sở hữu tài nguyên (Resource Ownership Guard).
 - [ ] Không cho phép giao việc cho Admin hoặc thêm Admin vào ProjectMember.
 - [ ] Module đã được import vào `AppModule`.
+- [ ] Đã cập nhật [docs/codegraph.md](file:///d:/project-htqlcv/docs/codegraph.md) tương ứng.
 - [ ] Chạy `npm run lint` (`eslint`) đạt 0 errors, 0 warnings.
 - [ ] Chạy `npm run build` (`nest build`) thành công 100%.

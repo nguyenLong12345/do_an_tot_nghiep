@@ -12,6 +12,8 @@ import {
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
 import { taskService } from '../../../services/task.service';
+import { milestoneService } from '../../../services/milestone.service';
+import type { Milestone } from '../../../types/roadmap';
 import {
   TaskPriority,
   TaskStatus,
@@ -31,6 +33,7 @@ interface TaskFormValues {
   priority: TaskPriority;
   status: TaskStatus;
   assigneeIds?: number[];
+  milestoneId?: number;
   dateRange?: [Dayjs | null, Dayjs | null];
 }
 
@@ -55,6 +58,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
 }) => {
   const [form] = Form.useForm<TaskFormValues>();
   const [loading, setLoading] = useState(false);
+  const [milestones, setMilestones] = useState<Milestone[]>([]);
   const isEdit = Boolean(initialData);
 
   // Nghiệp vụ: Loại bỏ Admin khỏi danh sách có thể giao việc
@@ -64,6 +68,13 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
 
   useEffect(() => {
     if (open) {
+      milestoneService
+        .getProjectMilestones(projectId)
+        .then((res) => {
+          setMilestones(res.data);
+        })
+        .catch(() => {});
+
       if (initialData) {
         const rawAssignees =
           initialData.assignees && initialData.assignees.length > 0
@@ -83,6 +94,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
           priority: initialData.priority,
           status: initialData.status,
           assigneeIds: currentAssigneeIds,
+          milestoneId: initialData.milestoneId,
           dateRange: [
             initialData.startDate ? dayjs(initialData.startDate) : null,
             initialData.dueDate ? dayjs(initialData.dueDate) : null,
@@ -94,10 +106,11 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
           priority: TaskPriority.MEDIUM,
           status: initialStatus,
           assigneeIds: [],
+          milestoneId: undefined,
         });
       }
     }
-  }, [open, initialData, initialStatus, form]);
+  }, [open, initialData, initialStatus, projectId, form]);
 
   const handleSubmit = async (values: TaskFormValues) => {
     setLoading(true);
@@ -116,6 +129,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
           priority: values.priority,
           status: values.status,
           assigneeIds: values.assigneeIds || [],
+          milestoneId: values.milestoneId || null,
           startDate,
           dueDate,
         };
@@ -128,6 +142,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
           priority: values.priority || TaskPriority.MEDIUM,
           status: TaskStatus.TODO,
           assigneeIds: values.assigneeIds || [],
+          milestoneId: values.milestoneId || undefined,
           startDate,
           dueDate,
         };
@@ -244,6 +259,17 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
             </Form.Item>
           </Col>
         </Row>
+
+        <Form.Item label="Cột mốc phát triển (Milestone)" name="milestoneId">
+          <Select
+            allowClear
+            placeholder="Gắn công việc vào cột mốc đo lường tiến độ (tùy chọn)"
+            options={milestones.map((m) => ({
+              value: m.id,
+              label: `${m.title} (Hạn: ${dayjs(m.dueDate).format('DD/MM/YYYY')})`,
+            }))}
+          />
+        </Form.Item>
 
         <Form.Item label="Mô tả chi tiết" name="description">
           <TextArea

@@ -65,3 +65,4 @@ Trước khi kết thúc bất kỳ tác vụ nào, Agent bắt buộc phải ki
    * Kiểm tra cú pháp và chuẩn mã nguồn: Chạy `npm run lint` (`eslint`).
    * Kiểm tra biên dịch NestJS: Chạy `npm run build` (`nest build`).
 3. Định dạng mã nguồn thống nhất bằng Prettier khi cần thiết.
+4. Cập nhật bản đồ quan hệ mã nguồn [docs/codegraph.md](file:///d:/project-htqlcv/docs/codegraph.md) nếu có thay đổi về Entity, DTO, Endpoint REST, Service hoặc UI Component.

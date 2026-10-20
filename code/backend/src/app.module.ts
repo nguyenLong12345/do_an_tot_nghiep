@@ -15,6 +15,9 @@ import { TasksModule } from './modules/tasks/tasks.module';
 import { TaskCommentsModule } from './modules/task-comments/task-comments.module';
 import { DeadlineExtensionsModule } from './modules/deadline-extensions/deadline-extensions.module';
 import { EventsModule } from './modules/events/events.module';
+import { ProjectFilesModule } from './modules/project-files/project-files.module';
+import { RoadmapsModule } from './modules/roadmaps/roadmaps.module';
+import { MilestonesModule } from './modules/milestones/milestones.module';
 
 @Module({
   imports: [
@@ -32,6 +35,9 @@ import { EventsModule } from './modules/events/events.module';
     TaskCommentsModule,
     DeadlineExtensionsModule,
     EventsModule,
+    ProjectFilesModule,
+    RoadmapsModule,
+    MilestonesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

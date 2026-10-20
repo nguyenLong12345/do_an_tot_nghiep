@@ -28,7 +28,7 @@ GIAI ĐOẠN 2: THỰC THI THEO CÁC SPRINT (CODE CUỐN CHIẾU)
           ↓
 8. Sprint 2: Task Management, Kanban Board, Comments & Deadline Extension
           ↓
-9. Sprint 3: Roadmap & Milestones
+9. Sprint 3: Roadmap, Milestones & Project Documents (Quản lý tài liệu dự án)
           ↓
 10. Sprint 4: Realtime Notifications (Socket.IO) & Activity Logs (Audit Trail)
           ↓
@@ -70,7 +70,7 @@ Mỗi Sprint đều đi trọn vẹn chu trình: **Entity $\rightarrow$ DTO $\ri
 | **Sprint 0: Auth & Users** | • Đăng nhập với JWT (`JwtAuthGuard`, `RolesGuard`).<br>• Quên mật khẩu qua Email (Nodemailer, token hết hạn sau 15p).<br>• Admin quản lý tài khoản: Tạo PM/Member, kích hoạt/vô hiệu hóa, xem danh sách. | Hoàn thành xác thực, phân quyền 3 role và màn hình quản lý user của Admin. |
 | **Sprint 1: Projects & Members** | • CRUD Dự án (Name, Desc, StartDate, DueDate, Status).<br>• Gán và xóa thành viên trong dự án (`ProjectMember`).<br>• PM quản lý dự án được giao, Member xem dự án tham gia. | Màn hình danh sách dự án, chi tiết dự án và modal phân công thành viên. |
 | **Sprint 2: Tasks, Kanban, Comments & Deadline Extension** | • CRUD Task (Title, Priority, Assignee, DueDate).<br>• **Kanban Board** kéo thả trạng thái: `TODO`, `IN_PROGRESS`, `DONE`.<br>• Trao đổi bình luận (Comments) trong Task.<br>• Quy trình xin gia hạn deadline (Member gửi request $\rightarrow$ PM duyệt/từ chối $\rightarrow$ Cập nhật deadline). | Kanban board tương tác mượt mà, luồng duyệt gia hạn deadline hoàn chỉnh. |
-| **Sprint 3: Roadmap & Milestones** | • Quản lý lộ trình phát triển tổng thể của dự án (Roadmap).<br>• Quản lý các cột mốc cụ thể trong từng giai đoạn (Milestones). | Màn hình hiển thị tiến độ dự án theo Roadmap/Timeline và Milestone cards. |
+| **Sprint 3: Roadmap, Milestones & Project Documents** | • Quản lý lộ trình phát triển tổng thể của dự án (Roadmap).<br>• Quản lý các cột mốc cụ thể trong từng giai đoạn (Milestones).<br>• **Quản lý tài liệu dự án (Project Files & Upload)**:<br>  - Upload file tài liệu đính kèm vào dự án (`multipart/form-data`, Multer, lưu ổ đĩa cục bộ `uploads/projects/`, giới hạn 20MB, lọc định dạng an toàn: PDF, DOCX, XLSX, PNG, ZIP...).<br>  - Quản lý danh sách file tài liệu theo dự án (`project_files`), tra cứu metadata (tên file gốc, dung lượng, người tải lên, ngày tải).<br>  - Tải file về máy tính (download binary stream với đúng tên gốc).<br>  - Xóa tài liệu khỏi hệ thống và tự động dọn dẹp file vật lý trên đĩa (phân quyền: người upload, PM phụ trách, Admin).<br>  - Tự động ghi vết vào `ActivityLog` khi có thao tác tải lên hoặc xóa file. | • Màn hình hiển thị tiến độ dự án theo Roadmap/Timeline và Milestone cards.<br>• Tab "Tài liệu" trong Chi tiết dự án (`/projects/:id`) với Antd `Upload.Dragger` kéo thả mượt mà, bảng danh sách tài liệu, tính năng tải về và xóa an toàn. |
 | **Sprint 4: Realtime Notifications & Activity Logs** | • **Socket.IO Gateway**: Phát event realtime khi đổi trạng thái task, giao việc, duyệt deadline.<br>• Phân định rõ 2 domain: `Notification` (thông báo cá nhân realtime) và `ActivityLog` (audit trail ghi vết lịch sử). | Chuông thông báo realtime không cần reload trang; trang nhật ký hoạt động. |
 | **Sprint 5: Dashboard, Reports & i18n** | • Dashboard riêng cho 3 role: Admin (thống kê toàn hệ thống), PM (tiến độ dự án, deadline sắp tới), Member (task cá nhân).<br>• Báo cáo tổng hợp số liệu.<br>• Hoàn thiện song ngữ `i18n` (Tiếng Việt & Tiếng Anh). | 3 giao diện Dashboard trực quan; chuyển đổi ngôn ngữ mượt mà. |
 

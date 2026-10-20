@@ -9,8 +9,8 @@
 ### Mục tiêu
 
 Xây dựng một web application hỗ trợ doanh nghiệp quản lý dự án, công
-việc, thành viên, tiến độ, roadmap/milestone, bình luận, yêu cầu gia hạn
-deadline và thông báo realtime.
+việc, thành viên, tiến độ, roadmap/milestone, tài liệu đính kèm, bình luận,
+yêu cầu gia hạn deadline và thông báo realtime.
 
 Hệ thống phục vụ 3 vai trò chính:
 
@@ -160,6 +160,7 @@ PM có thể:
 -   Theo dõi tiến độ member.
 -   Tạo roadmap.
 -   Quản lý milestone.
+-   Quản lý tài liệu dự án (upload, tải về, xóa tài liệu).
 -   Nhận notification realtime khi có thay đổi liên quan đến
     project/deadline.
 -   Nhận và xử lý yêu cầu gia hạn deadline.
@@ -176,6 +177,7 @@ Member có thể:
 -   Xem task được giao.
 -   Xem roadmap.
 -   Xem milestone.
+-   Tải tài liệu lên dự án tham gia, tải tài liệu về máy tính, xóa file do chính mình upload.
 -   Cập nhật trạng thái task.
 -   Comment.
 -   Gửi yêu cầu gia hạn deadline.
@@ -207,6 +209,7 @@ comments
 roadmaps
 milestones
 deadline-extensions
+project-files
 notifications
 activity-logs
 reports
@@ -408,7 +411,31 @@ Một roadmap có thể có nhiều milestone.
 
 ------------------------------------------------------------------------
 
-# 12. Comment
+# 12. Quản lý tài liệu dự án (Project Documents & Files)
+
+Tài liệu đính kèm là tài nguyên quan trọng phục vụ trao đổi nghiệp vụ, lưu trữ đặc tả và bàn giao trong từng dự án.
+
+## Mục đích
+Lưu trữ tập trung các tài liệu đính kèm theo từng dự án (tài liệu SRS, đặc tả API, file thiết kế UI/UX, hợp đồng, báo cáo tuần/tháng, mã nguồn nén...).
+
+## Cơ chế lưu trữ & Xử lý
+- Tệp tin được tải lên qua HTTP request `multipart/form-data`.
+- Backend tiếp nhận bằng Multer, kiểm tra MIME type hợp lệ, sinh tên tệp mã hóa duy nhất trên ổ đĩa (`uploads/projects/`), giới hạn dung lượng tối đa 20MB.
+- Lưu trữ metadata vào bảng `project_files`: tên file gốc (`file_name`), tên lưu trữ trên đĩa (`stored_name`), đường dẫn URL (`file_url`), dung lượng (`file_size`), định dạng MIME (`mime_type`), người tải lên (`uploaded_by`) và thời gian (`created_at`).
+- Tải về (Download): Cung cấp endpoint stream tệp tin nhị phân với header `Content-Disposition` giữ nguyên tên file gốc.
+- Xóa file: Tự động dọn dẹp file vật lý trên đĩa cứng khi bản ghi tài liệu bị xóa trong CSDL.
+
+## Phân quyền thao tác
+- **Xem & Tải về (Download)**: Tất cả thành viên trong dự án, PM phụ trách và Admin.
+- **Tải lên (Upload)**: Thành viên thuộc dự án, PM phụ trách dự án và Admin.
+- **Xóa tài liệu (Delete)**: Người tải file lên, PM phụ trách dự án hoặc Admin.
+
+## Audit Trail
+- Mọi hành vi tải lên (upload) và xóa file tài liệu đều được tự động ghi vết vào `activity_logs`.
+
+------------------------------------------------------------------------
+
+# 13. Comment
 
 Comment dùng để trao đổi trong project/task.
 
@@ -426,7 +453,7 @@ Admin cũng được phép comment.
 
 ------------------------------------------------------------------------
 
-# 13. Deadline Extension
+# 14. Deadline Extension
 
 Member có thể yêu cầu gia hạn deadline.
 
@@ -460,7 +487,7 @@ Không tự động thay đổi deadline khi Member gửi request.
 
 ------------------------------------------------------------------------
 
-# 14. Notification và Activity Log
+# 15. Notification và Activity Log
 
 Hai chức năng này phải được phân biệt.
 
@@ -520,7 +547,7 @@ nhưng hai dữ liệu này không nên lưu như một entity duy nhất.
 
 ------------------------------------------------------------------------
 
-# 15. Realtime với Socket.IO
+# 16. Realtime với Socket.IO
 
 Socket.IO được sử dụng cho các sự kiện cần cập nhật realtime.
 
@@ -556,7 +583,7 @@ REST API vẫn là cơ chế chính cho CRUD.
 
 ------------------------------------------------------------------------
 
-# 16. Database
+# 17. Database
 
 Database:
 
@@ -583,6 +610,7 @@ Comment
 Roadmap
 Milestone
 DeadlineExtension
+ProjectFile
 Notification
 ActivityLog
 ```
@@ -593,7 +621,7 @@ Không tạo bảng dư thừa chỉ vì dự đoán tương lai.
 
 ------------------------------------------------------------------------
 
-# 17. Quan hệ dữ liệu chính
+# 18. Quan hệ dữ liệu chính
 
 Khái quát:
 
@@ -610,7 +638,8 @@ Project
  ├── has Members
  ├── has Tasks
  ├── has Roadmap
- └── has Milestones
+ ├── has Milestones
+ └── has Files (Project Documents)
 
 Task
  ├── belongs to Project
@@ -627,7 +656,7 @@ ProjectMember
 
 ------------------------------------------------------------------------
 
-# 18. API
+# 19. API
 
 Backend cung cấp RESTful API.
 
@@ -667,6 +696,11 @@ GET    /tasks/:id/comments
 POST   /tasks/:id/deadline-extensions
 PATCH  /deadline-extensions/:id
 
+POST   /projects/:id/files
+GET    /projects/:id/files
+GET    /projects/:id/files/:fileId/download
+DELETE /projects/:id/files/:fileId
+
 GET    /notifications
 PATCH  /notifications/:id/read
 PATCH  /notifications/read-all
@@ -681,7 +715,7 @@ API phải có Swagger.
 
 ------------------------------------------------------------------------
 
-# 19. Validation và Error Handling
+# 20. Validation và Error Handling
 
 Backend phải validate input.
 
@@ -704,7 +738,7 @@ production.
 
 ------------------------------------------------------------------------
 
-# 20. Frontend
+# 21. Frontend
 
 Frontend sử dụng:
 
@@ -738,7 +772,7 @@ Không trộn quá nhiều UI library khác nếu không cần thiết.
 
 ------------------------------------------------------------------------
 
-# 21. Dashboard
+# 22. Dashboard
 
 ## Admin Dashboard
 
@@ -774,7 +808,7 @@ Có thể hiển thị:
 
 ------------------------------------------------------------------------
 
-# 22. Report
+# 23. Report
 
 Report dành cho Admin có thể tập trung vào thống kê tổng quan hệ thống.
 
@@ -791,7 +825,7 @@ Không cần xây dựng hệ thống BI phức tạp.
 
 ------------------------------------------------------------------------
 
-# 23. Internationalization
+# 24. Internationalization
 
 Dự án có kế hoạch hỗ trợ i18n.
 
@@ -807,7 +841,7 @@ Không hard-code toàn bộ text UI ở nhiều nơi nếu text cần dịch.
 
 ------------------------------------------------------------------------
 
-# 24. ESLint và code quality
+# 25. ESLint và code quality
 
 Dự án sử dụng ESLint.
 
@@ -822,7 +856,7 @@ hình hiện tại thay vì tạo cấu hình mới.
 
 ------------------------------------------------------------------------
 
-# 25. Git workflow
+# 26. Git workflow
 
 Có thể sử dụng branch theo feature:
 
@@ -853,7 +887,7 @@ feat: add realtime notifications
 
 ------------------------------------------------------------------------
 
-# 26. Cấu trúc source
+# 27. Cấu trúc source
 
 Cấu trúc cuối cùng phải tuân theo source structure đã được project owner
 cung cấp/duyệt.
@@ -906,7 +940,7 @@ hoạt động.
 
 ------------------------------------------------------------------------
 
-# 27. Quy tắc làm việc cho AI Agent
+# 28. Quy tắc làm việc cho AI Agent
 
 Trước khi code:
 
@@ -953,7 +987,7 @@ Test
 
 ------------------------------------------------------------------------
 
-# 28. Không được tự ý làm
+# 29. Không được tự ý làm
 
 AI Agent không được:
 
@@ -975,7 +1009,7 @@ AI Agent không được:
 
 ------------------------------------------------------------------------
 
-# 29. Cách xử lý khi requirement chưa rõ
+# 30. Cách xử lý khi requirement chưa rõ
 
 Nếu requirement chưa rõ:
 
@@ -990,7 +1024,7 @@ thể, phải thông báo rõ trước khi thực hiện thay đổi lớn.
 
 ------------------------------------------------------------------------
 
-# 30. Mục tiêu cuối cùng
+# 31. Mục tiêu cuối cùng
 
 Sản phẩm cuối cùng phải là một hệ thống quản lý công việc và dự án có
 thể chạy thực tế với:
@@ -1027,6 +1061,7 @@ Hệ thống phải có:
 -   Kanban board.
 -   Roadmap.
 -   Milestones.
+-   Project documents / files.
 -   Comments.
 -   Deadline extension.
 -   Realtime notifications.

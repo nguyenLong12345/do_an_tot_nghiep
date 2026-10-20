@@ -49,21 +49,25 @@ Agent **không được phép** thực hiện bất kỳ hành vi nào dưới �
     - Không hiển thị ID kỹ thuật thô (`#id`, mã task, mã tài khoản) ra UI người dùng. Cột thời hạn task chỉ hiển thị hạn hoàn thành (`dueDate`).
 13. ❌ **Cấm lưu URL avatar bên ngoài khi user upload**: Tệp đại diện phải được upload qua `multipart/form-data`, lưu trữ cục bộ trong thư mục tĩnh `uploads/avatars/` của backend và tự động dọn dẹp file cũ trên đĩa khi cập nhật.
 14. ❌ **Cấm mật khẩu khởi tạo tùy tiện**: Khi Admin tạo tài khoản nhân sự mới, mật khẩu mặc định khởi tạo luôn là `123456`.
+15. ❌ **Cấm bỏ qua Code Graph**: Tuyệt đối không code "mò mẫm". Bắt buộc phải tra cứu [docs/codegraph.md](file:///d:/project-htqlcv/docs/codegraph.md) để nắm toàn bộ chuỗi quan hệ End-to-End (`Entity ↔ DTO ↔ Service ↔ Controller ↔ Client API ↔ UI Component`) trước khi code mới hoặc fix bug, và phải cập nhật file này nếu có thay đổi kiến trúc.
 
 ---
 
-## 4. Quy Trình 10 Bước Trước Khi Hoàn Thành Code
+## 4. Quy Trình Chuẩn Trước Khi Hoàn Thành Code
 
 Trước và trong quá trình thực hiện bất kỳ tác vụ code nào, Agent phải:
-1. Đọc toàn bộ source code hiện có liên quan.
-2. Kiểm tra `package.json` của frontend và backend để nắm các thư viện và lệnh script đã cài.
-3. Kiểm tra file cấu hình môi trường (`.env`, config files).
-4. Kiểm tra các TypeORM Entity và quan hệ DB hiện có.
-5. Kiểm tra các API endpoint và Swagger docs hiện có.
-6. Kiểm tra các Route hiện tại ở frontend.
-7. Kiểm tra các modules/features đã hoàn thành và đang hoạt động.
-8. Tận dụng các utils/helpers/components có sẵn (ví dụ: `getAvatarUrl`, `UserAvatar`).
-9. Xác định rõ phạm vi thay đổi, giữ diff ở mức tối thiểu.
-10. Kiểm tra chất lượng và build trước khi kết thúc:
+1. **Tra cứu Code Graph**: Mở file [docs/codegraph.md](file:///d:/project-htqlcv/docs/codegraph.md) để xác định vị trí module, các file liên quan và chuỗi phụ thuộc End-to-End.
+2. Đọc toàn bộ source code hiện có liên quan trực tiếp đến tác vụ.
+3. Kiểm tra `package.json` của frontend và backend để nắm các thư viện và lệnh script đã cài.
+4. Kiểm tra file cấu hình môi trường (`.env`, config files).
+5. Kiểm tra các TypeORM Entity và quan hệ DB hiện có.
+6. Kiểm tra các API endpoint và Swagger docs hiện có.
+7. Kiểm tra các Route hiện tại ở frontend.
+8. Kiểm tra các modules/features đã hoàn thành và đang hoạt động.
+9. Tận dụng các utils/helpers/components có sẵn (ví dụ: `getAvatarUrl`, `UserAvatar`).
+10. Xác định rõ phạm vi thay đổi, giữ diff ở mức tối thiểu.
+11. **Đồng bộ Code Graph**: Cập nhật lại [docs/codegraph.md](file:///d:/project-htqlcv/docs/codegraph.md) nếu có thêm/sửa Entity, DTO, Endpoint REST, Socket Event, Client Service hoặc Component/Page mới.
+12. **Kiểm tra chất lượng và build trước khi kết thúc**:
     - Frontend: Chạy `npm run lint` (`oxlint`) và `npm run build` (`tsc -b && vite build`).
     - Backend: Chạy `npm run lint` (`eslint`) và `npm run build` (`nest build`).
+

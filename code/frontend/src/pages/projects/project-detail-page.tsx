@@ -17,7 +17,6 @@ import {
   Col,
   Input,
   Select,
-  Empty,
   message,
   Badge,
 } from 'antd';
@@ -71,6 +70,8 @@ import { KanbanBoard } from '../../components/features/tasks/kanban-board';
 import { TaskListTable } from '../../components/features/tasks/task-list-table';
 import { TaskFormModal } from '../../components/features/tasks/task-form-modal';
 import { TaskDetailModal } from '../../components/features/tasks/task-detail-modal';
+import { ProjectDocumentsTab } from '../../components/features/documents/project-documents-tab';
+import { ProjectRoadmapTab } from '../../components/features/roadmap/project-roadmap-tab';
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -1114,12 +1115,11 @@ export const ProjectDetailPage: React.FC = () => {
                 </Space>
               ),
               children: (
-                <div style={{ padding: '36px 0', textAlign: 'center' }}>
-                  <Empty
-                    image={Empty.PRESENTED_IMAGE_SIMPLE}
-                    description="Chưa có dữ liệu lộ trình & cột mốc phát triển"
-                  />
-                </div>
+                <ProjectRoadmapTab
+                  projectId={projectId}
+                  projectManagerId={project.managerId}
+                  members={members}
+                />
               ),
             },
             {
@@ -1131,12 +1131,11 @@ export const ProjectDetailPage: React.FC = () => {
                 </Space>
               ),
               children: (
-                <div style={{ padding: '36px 0', textAlign: 'center' }}>
-                  <Empty
-                    image={Empty.PRESENTED_IMAGE_SIMPLE}
-                    description="Chưa có tài liệu đính kèm nào"
-                  />
-                </div>
+                <ProjectDocumentsTab
+                  projectId={projectId}
+                  projectManagerId={project.managerId}
+                  members={members}
+                />
               ),
             },
           ]}

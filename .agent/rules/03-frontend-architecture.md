@@ -101,3 +101,11 @@ Chắt lọc từ tiêu chuẩn thiết kế giao diện chất lượng cao, t�
     * `error` (Đỏ): `OVERDUE` (quá hạn), `REJECTED` (từ chối), ưu tiên cao nhất (`HIGH`).
     * `default` (Xám): `TODO`, chưa bắt đầu.
   * Thiết kế bảng biểu và thẻ Kanban có mật độ thông tin vừa vặn, dễ scan mắt nhanh, tận dụng `Tag`, `Badge`, `AvatarGroup`, `Tooltip` thay vì nhồi nhét chữ.
+
+---
+
+## 7. Truy Vết Mã Nguồn & Bản Đồ Phụ Thuộc (Code Graph)
+
+* Mọi Page, Component, Axios API Service mới phải được đồng bộ vào [docs/codegraph.md](file:///d:/project-htqlcv/docs/codegraph.md).
+* Trước khi sửa giao diện hoặc fix lỗi gọi API tại tầng Frontend, Agent bắt buộc phải tra cứu sơ đồ Code Graph để liên kết đúng DTO và Endpoint REST từ Backend.
+

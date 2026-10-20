@@ -83,3 +83,7 @@ Khi một hành động nghiệp vụ hoàn tất (ví dụ trong `tasks.service
    * **Kanban Board**: Cập nhật trực tiếp mảng tasks trong state để thẻ tự động nhảy sang cột mới mà không giật màn hình hoặc reload trang.
    * **Notification**: Tăng số đếm badge chưa đọc trên thanh Header và hiển thị popup `notification.info()` của Ant Design.
 3. Luôn dọn dẹp listeners trong hàm cleanup của `useEffect` (`socket.off(eventName)`).
+
+### Bước 4: Cập Nhật Code Graph
+Sau khi thêm hoặc điều chỉnh sự kiện Socket.IO mới, cập nhật tên event, chiều phát và component tiếp nhận tương ứng vào [docs/codegraph.md](file:///d:/project-htqlcv/docs/codegraph.md).
+

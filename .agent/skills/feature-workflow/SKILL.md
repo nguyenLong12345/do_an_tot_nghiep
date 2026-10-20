@@ -15,7 +15,7 @@ Runbook này hướng dẫn quy trình 12 bước chuẩn hóa khi phát triển
 ## Các Bước Triển Khai Tính Năng
 
 ```text
-Requirement
+Requirement & Tra cứu Code Graph (docs/codegraph.md)
     ↓
 Database / Entity (TypeORM)
     ↓
@@ -37,15 +37,20 @@ Custom Hook / State Management
     ↓
 UI Component / Page (Ant Design)
     ↓
-Test & Lint Check
+Đăng ký Router & Menu
+    ↓
+Đồng bộ Code Graph (docs/codegraph.md)
+    ↓
+Test & Lint Check (npm run lint & npm run build)
 ```
 
 ---
 
 ### Bước 1: Khảo sát & Phân tích Requirement
-1. Đọc lại mục tương ứng trong [docs/project.md](file:///d:/project-htqlcv/docs/project.md) và tài liệu trong [docs/](file:///d:/project-htqlcv/docs/).
-2. Xác định các vai trò được phép tương tác: `Admin`, `PM`, hay `Member`.
-3. Kiểm tra xem đã có model, table hoặc API tương tự nào trong codebase chưa để tái sử dụng.
+1. **Tra cứu Code Graph**: Mở file [docs/codegraph.md](file:///d:/project-htqlcv/docs/codegraph.md) để xác định sơ đồ quan hệ và chuỗi file liên quan (`Entity ↔ DTO ↔ Service ↔ Controller ↔ Client API ↔ UI Component`).
+2. Đọc lại mục tương ứng trong [docs/project.md](file:///d:/project-htqlcv/docs/project.md) và tài liệu trong [docs/](file:///d:/project-htqlcv/docs/).
+3. Xác định các vai trò được phép tương tác: `Admin`, `PM`, hay `Member`.
+4. Kiểm tra xem đã có model, table hoặc API tương tự nào trong codebase chưa để tái sử dụng.
 
 ### Bước 2: Thiết kế Entity & Migration (TypeORM)
 1. Tạo/cập nhật file Entity trong `code/backend/src/modules/<feature>/entities/` hoặc `code/backend/src/database/entities/`.
@@ -111,10 +116,16 @@ Test & Lint Check
 1. Khai báo route trong `src/routes/index.tsx`.
 2. Thêm mục vào Sidebar/Navigation tương ứng với quyền của User (`Admin`, `PM`, `Member`).
 
-### Bước 12: Kiểm Tra Toàn Diện & Dọn Dẹp (Lint & Build Check)
+### Bước 12: Đồng Bộ Code Graph
+1. Mở file [docs/codegraph.md](file:///d:/project-htqlcv/docs/codegraph.md).
+2. Bổ sung các Entity, DTO, Service, Controller, Socket Event, Frontend Service và UI Component mới vừa tạo vào sơ đồ module và bảng Tra Cứu Nhanh (Traceability Matrix).
+3. Đảm bảo bản đồ quan hệ luôn phản ánh chính xác 100% hiện trạng codebase.
+
+### Bước 13: Kiểm Tra Toàn Diện & Dọn Dẹp (Lint & Build Check)
 1. **Frontend**:
    * Chạy `npm run lint` (`oxlint`): Đảm bảo 0 warnings, 0 errors.
    * Chạy `npm run build` (`tsc -b && vite build`): Đảm bảo biên dịch thành công.
 2. **Backend**:
    * Chạy `npm run lint` (`eslint`): Đảm bảo 0 warnings, 0 errors.
    * Chạy `npm run build` (`nest build`): Đảm bảo không có lỗi biên dịch.
+

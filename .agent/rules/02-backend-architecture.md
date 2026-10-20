@@ -121,3 +121,11 @@ Sau khi tạo xong, phải đăng ký module vào [app.module.ts](file:///d:/pro
   * Khi cập nhật ảnh đại diện mới, Service phải kiểm tra file ảnh cũ trong `uploads/avatars/` và gọi `fs.promises.unlink` xóa bỏ khỏi đĩa để chống rác server.
 * **Khai báo kiểu Multer an toàn**:
   * Không cài đặt `@types/multer` độc lập nếu gây xung đột peer dependency; sử dụng declaration file an toàn tại `src/types/multer.d.ts`.
+
+---
+
+## 8. Truy Vết Mã Nguồn & Bản Đồ Phụ Thuộc (Code Graph)
+
+* Mọi Module, Entity, DTO, Controller và Service mới phải được đồng bộ vào [docs/codegraph.md](file:///d:/project-htqlcv/docs/codegraph.md).
+* Trước khi sửa logic hoặc fix lỗi nghiệp vụ tại tầng Backend, Agent bắt buộc phải tra cứu sơ đồ Code Graph để nắm rõ các phụ thuộc từ CSDL đến API endpoint và phía Client.
+

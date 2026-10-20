@@ -14,10 +14,15 @@ async function bootstrap() {
   const logger = new Logger('Bootstrap');
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
-  // Đảm bảo thư mục uploads/avatars luôn tồn tại
-  const uploadsDir = join(process.cwd(), 'uploads', 'avatars');
-  if (!fs.existsSync(uploadsDir)) {
-    fs.mkdirSync(uploadsDir, { recursive: true });
+  // Đảm bảo thư mục uploads/avatars và uploads/projects luôn tồn tại
+  const avatarsDir = join(process.cwd(), 'uploads', 'avatars');
+  if (!fs.existsSync(avatarsDir)) {
+    fs.mkdirSync(avatarsDir, { recursive: true });
+  }
+
+  const projectsDir = join(process.cwd(), 'uploads', 'projects');
+  if (!fs.existsSync(projectsDir)) {
+    fs.mkdirSync(projectsDir, { recursive: true });
   }
 
   // Phục vụ file tĩnh cho thư mục uploads/

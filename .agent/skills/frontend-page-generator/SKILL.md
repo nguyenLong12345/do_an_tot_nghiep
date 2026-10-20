@@ -42,10 +42,11 @@ code/frontend/src/
 ## 2. Các Bước Triển Khai Màn Hình
 
 ### Bước 1: Định Nghĩa Types & Service API
-1. Tạo `src/types/<feature>.types.ts` chứa:
+1. **Tra cứu Code Graph**: Mở file [docs/codegraph.md](file:///d:/project-htqlcv/docs/codegraph.md) để đối chiếu chính xác Endpoint REST, payload DTO từ Backend và các component liên đới.
+2. Tạo `src/types/<feature>.types.ts` chứa:
    * Interface thực thể (`IProject`, `ITask`...).
    * Interface Request payload (`CreateProjectRequest`, `UpdateProjectRequest`...).
-2. Tạo `src/services/<feature>.service.ts`:
+3. Tạo `src/services/<feature>.service.ts`:
    * Export các hàm gọi Axios chuẩn (`getProjects`, `getProjectById`, `createProject`...).
 
 ### Bước 2: Xây Dựng Component Nghiệp Vụ Chuẩn B2B Modern Enterprise
@@ -67,15 +68,17 @@ code/frontend/src/
 3. Gọi API trong `useEffect` hoặc custom hook.
 4. Thông báo cho người dùng bằng `message.success()` hoặc `notification.error()` của Ant Design.
 
-### Bước 4: Đăng Ký Route
+### Bước 4: Đăng Ký Route & Cập Nhật Code Graph
 1. Mở file [code/frontend/src/routes/index.tsx](file:///d:/project-htqlcv/code/frontend/src/routes/index.tsx).
 2. Import Page theo dạng Lazy loading hoặc import thông thường.
 3. Gắn Page vào cấu hình route với Layout phù hợp (`MainLayout` cho màn hình đã đăng nhập, `AuthLayout` cho màn hình xác thực).
+4. Mở file [docs/codegraph.md](file:///d:/project-htqlcv/docs/codegraph.md) và cập nhật Page/Component mới vào bảng Tra Cứu Nhanh.
 
 ---
 
 ## 3. Checklist Chất Lượng Frontend (B2B Modern Enterprise)
 
+- [ ] Đã tra cứu [docs/codegraph.md](file:///d:/project-htqlcv/docs/codegraph.md) trước khi code.
 - [ ] File và thư mục đặt tên đúng chuẩn `kebab-case`.
 - [ ] Không sử dụng mã màu hex cố định, dùng token theme antd hoặc CSS Variables.
 - [ ] `<Form>` có thuộc tính `requiredMark={false}` (không có chú thích `(option)` / `(Tùy chọn)`).
@@ -86,5 +89,6 @@ code/frontend/src/
 - [ ] Hiển thị avatar qua `UserAvatar` để tự động map đường dẫn ảnh cục bộ.
 - [ ] Xử lý đầy đủ 3 trạng thái: Loading, Empty Data, Error.
 - [ ] Không import ngược từ `features/` vào `base/`.
+- [ ] Đã cập nhật [docs/codegraph.md](file:///d:/project-htqlcv/docs/codegraph.md) sau khi thêm Page/Component.
 - [ ] Chạy `npm run lint` (`oxlint`) đạt 0 warnings, 0 errors.
 - [ ] Chạy `npm run build` (`tsc -b && vite build`) thành công 100%.

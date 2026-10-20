@@ -16,6 +16,7 @@ import {
 } from '../../../common/constants/system.constant';
 import { Project } from '../../projects/entities/project.entity';
 import { User } from '../../users/entities/user.entity';
+import { Milestone } from '../../milestones/entities/milestone.entity';
 
 @Entity('tasks')
 @Index('idx_tasks_project_status', ['projectId', 'status'])
@@ -69,6 +70,13 @@ export class Task {
   @ManyToOne(() => Project, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'project_id' })
   project: Project;
+
+  @ManyToOne(() => Milestone, (milestone) => milestone.tasks, {
+    onDelete: 'SET NULL',
+    nullable: true,
+  })
+  @JoinColumn({ name: 'milestone_id' })
+  milestone?: Milestone;
 
   @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
   @JoinColumn({ name: 'assignee_id' })
