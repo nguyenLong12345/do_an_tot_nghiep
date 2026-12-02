@@ -21,6 +21,7 @@ export default registerAs('app', () => ({
     database: process.env.DB_DATABASE || 'htqlcv_db',
     synchronize: process.env.DB_SYNCHRONIZE === 'true',
     logging: process.env.DB_LOGGING === 'true',
+    timezone: process.env.DB_TIMEZONE || '+07:00',
   },
   mail: {
     host: process.env.MAIL_HOST || 'smtp.gmail.com',

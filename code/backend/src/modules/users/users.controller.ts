@@ -23,8 +23,8 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import type { Request } from 'express';
-import { join, extname } from 'path';
-import * as fs from 'fs';
+import { join } from 'path';
+import { ensureUploadDir, generateUniqueFilename } from '../../common/utils/upload.util';
 import { UsersService, PaginatedResult } from './users.service';
 import { User } from './entities/user.entity';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -61,8 +61,11 @@ export class UsersController {
   @ApiOperation({ summary: 'Admin tạo tài khoản người dùng mới (PM hoặc Member)' })
   @ApiResponse({ status: 201, description: 'Tạo tài khoản thành công' })
   @ApiResponse({ status: 409, description: 'Email đã tồn tại' })
-  async create(@Body() createUserDto: CreateUserDto): Promise<User> {
-    return this.usersService.create(createUserDto);
+  async create(
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Body() createUserDto: CreateUserDto,
+  ): Promise<User> {
+    return this.usersService.create(createUserDto, currentUser.id);
   }
 
   @Post('profile/avatar')
@@ -76,22 +79,21 @@ export class UsersController {
           cb: (error: Error | null, destination: string) => void,
         ) => {
           const uploadPath = join(process.cwd(), 'uploads', 'avatars');
-          if (!fs.existsSync(uploadPath)) {
-            fs.mkdirSync(uploadPath, { recursive: true });
-          }
-          cb(null, uploadPath);
+          cb(null, ensureUploadDir(uploadPath));
         },
         filename: (
           _req: Request,
           file: Express.Multer.File,
           cb: (error: Error | null, filename: string) => void,
         ) => {
-          const uniqueSuffix =
-            Date.now() +
-            '-' +
-            Math.round(Math.random() * SYSTEM_CONSTANTS.AVATAR_RANDOM_SUFFIX_MAX);
-          const ext = extname(file.originalname).toLowerCase();
-          cb(null, `avatar-${uniqueSuffix}${ext}`);
+          cb(
+            null,
+            generateUniqueFilename(
+              'avatar',
+              file.originalname,
+              SYSTEM_CONSTANTS.AVATAR_RANDOM_SUFFIX_MAX,
+            ),
+          );
         },
       }),
       limits: { fileSize: SYSTEM_CONSTANTS.MAX_AVATAR_SIZE_BYTES },
@@ -149,6 +151,12 @@ export class UsersController {
     return this.usersService.update(currentUser.id, {
       fullName: updateUserDto.fullName,
       phone: updateUserDto.phone,
+      department: updateUserDto.department,
+      position: updateUserDto.position,
+      address: updateUserDto.address,
+      dateOfBirth: updateUserDto.dateOfBirth,
+      gender: updateUserDto.gender,
+      bio: updateUserDto.bio,
       avatarUrl: updateUserDto.avatarUrl,
     });
   }
@@ -168,10 +176,11 @@ export class UsersController {
   @ApiResponse({ status: 200, description: 'Cập nhật thành công' })
   @ApiResponse({ status: 404, description: 'Không tìm thấy người dùng' })
   async update(
+    @CurrentUser() currentUser: AuthenticatedUser,
     @Param('id', ParseIntPipe) id: number,
     @Body() updateUserDto: UpdateUserDto,
   ): Promise<User> {
-    return this.usersService.update(id, updateUserDto);
+    return this.usersService.update(id, updateUserDto, currentUser.id);
   }
 
   @Patch(':id/status')
@@ -180,9 +189,10 @@ export class UsersController {
   @ApiResponse({ status: 200, description: 'Cập nhật trạng thái thành công' })
   @ApiResponse({ status: 404, description: 'Không tìm thấy người dùng' })
   async updateStatus(
+    @CurrentUser() currentUser: AuthenticatedUser,
     @Param('id', ParseIntPipe) id: number,
     @Body() updateStatusDto: UpdateStatusDto,
   ): Promise<User> {
-    return this.usersService.updateStatus(id, updateStatusDto);
+    return this.usersService.updateStatus(id, updateStatusDto, currentUser.id);
   }
 }

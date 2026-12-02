@@ -52,8 +52,11 @@ export class DeadlineExtensionsController {
   }
 
   @Patch('deadline-extensions/:id/review')
-  @Roles(UserRole.ADMIN, UserRole.PM)
-  @ApiOperation({ summary: 'Duyệt hoặc từ chối yêu cầu gia hạn deadline (Chỉ PM phụ trách hoặc Admin)' })
+  @Roles(UserRole.ADMIN, UserRole.PM, UserRole.MEMBER)
+  @ApiOperation({
+    summary:
+      'Duyệt hoặc từ chối yêu cầu gia hạn deadline (Admin, Quản lý chính hoặc Quản lý phụ LEAD)',
+  })
   @ApiResponse({ status: 200, description: 'Xét duyệt yêu cầu gia hạn thành công' })
   @ApiResponse({ status: 400, description: 'Yêu cầu này đã được xử lý trước đó' })
   @ApiResponse({ status: 403, description: 'Không có quyền xét duyệt đơn dự án này' })
@@ -102,5 +105,22 @@ export class DeadlineExtensionsController {
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<DeadlineExtension[]> {
     return this.extensionsService.findMyExtensions(query, currentUser);
+  }
+
+  @Get('deadline-extensions')
+  @Roles(UserRole.ADMIN, UserRole.PM, UserRole.MEMBER)
+  @ApiOperation({
+    summary:
+      'Lấy danh sách các yêu cầu gia hạn theo phạm vi quyền hạn (toàn hệ thống hoặc các dự án phụ trách)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Danh sách yêu cầu gia hạn trả về thành công',
+  })
+  async findAll(
+    @Query() query: QueryDeadlineExtensionDto,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ): Promise<DeadlineExtension[]> {
+    return this.extensionsService.findAll(query, currentUser);
   }
 }

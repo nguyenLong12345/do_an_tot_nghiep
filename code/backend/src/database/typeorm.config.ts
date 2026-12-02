@@ -16,6 +16,7 @@ export const typeOrmAsyncConfig: TypeOrmModuleAsyncOptions = {
       logging: configService.get<boolean>('app.database.logging'),
       autoLoadEntities: true,
       charset: 'utf8mb4_unicode_ci',
+      timezone: configService.get<string>('app.database.timezone') || '+07:00',
     };
   },
 };

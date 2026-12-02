@@ -6,8 +6,13 @@ import { ProjectMember } from '../project-members/entities/project-member.entity
 import { RoadmapsService } from './roadmaps.service';
 import { RoadmapsController } from './roadmaps.controller';
 
+import { ActivityLogsModule } from '../activity-logs/activity-logs.module';
+
 @Module({
-  imports: [TypeOrmModule.forFeature([Roadmap, Project, ProjectMember])],
+  imports: [
+    TypeOrmModule.forFeature([Roadmap, Project, ProjectMember]),
+    ActivityLogsModule,
+  ],
   controllers: [RoadmapsController],
   providers: [RoadmapsService],
   exports: [RoadmapsService],

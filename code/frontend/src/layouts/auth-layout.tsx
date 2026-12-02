@@ -2,11 +2,15 @@ import React from 'react';
 import { Outlet } from 'react-router-dom';
 import { Typography, Row, Col } from 'antd';
 import { AppstoreOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
+import { LanguageSwitcher } from '../components/common/language-switcher';
 import loginIllustration from '../assets/login-illustration.jpg';
 
 const { Title, Text } = Typography;
 
 export const AuthLayout: React.FC = () => {
+  const { t } = useTranslation();
+
   return (
     <div style={{ minHeight: '100vh', width: '100%', display: 'flex' }}>
       <Row style={{ width: '100%', minHeight: '100vh', margin: 0 }}>
@@ -59,7 +63,7 @@ export const AuthLayout: React.FC = () => {
                 HTQLCV
               </Text>
               <Text style={{ color: '#64748b', fontSize: 13 }}>
-                Project & Task Management
+                {t('auth.brand.subtitle')}
               </Text>
             </div>
           </div>
@@ -79,7 +83,7 @@ export const AuthLayout: React.FC = () => {
           >
             <img
               src={loginIllustration}
-              alt="Quản lý dự án và công việc tập trung"
+              alt={t('auth.brand.slogan_title')}
               style={{
                 width: '100%',
                 maxWidth: 470,
@@ -98,7 +102,7 @@ export const AuthLayout: React.FC = () => {
                 fontSize: 22,
               }}
             >
-              Quản lý dự án và công việc tập trung
+              {t('auth.brand.slogan_title')}
             </Title>
             <Text
               style={{
@@ -110,11 +114,11 @@ export const AuthLayout: React.FC = () => {
                 maxWidth: 440,
               }}
             >
-              Theo dõi tiến độ, phân công nhiệm vụ và phối hợp nhóm trên một nền tảng duy nhất.
+              {t('auth.brand.slogan_desc')}
             </Text>
           </div>
 
-          
+          <div />
         </Col>
 
         {/* Right Side: Form Container */}
@@ -130,8 +134,14 @@ export const AuthLayout: React.FC = () => {
             justifyContent: 'center',
             alignItems: 'center',
             padding: '32px 24px',
+            position: 'relative',
           }}
         >
+          {/* Top-Right Language Switcher */}
+          <div style={{ position: 'absolute', top: 24, right: 24, zIndex: 10 }}>
+            <LanguageSwitcher size="middle" />
+          </div>
+
           <div style={{ width: '100%', maxWidth: 420 }}>
             <Outlet />
           </div>

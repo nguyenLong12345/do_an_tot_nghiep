@@ -40,4 +40,5 @@ export interface ReviewDeadlineExtensionPayload {
 
 export interface QueryDeadlineExtensionParams {
   status?: ExtensionStatus;
+  projectId?: number;
 }

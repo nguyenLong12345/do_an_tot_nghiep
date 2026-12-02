@@ -23,18 +23,6 @@ export class CreateProjectDto {
   })
   name: string;
 
-  @ApiProperty({
-    example: 'PRJ-ERP-2026',
-    description: 'Mã định danh dự án (duy nhất)',
-    maxLength: SYSTEM_CONSTANTS.MAX_PROJECT_CODE_LENGTH,
-  })
-  @IsString({ message: 'Mã dự án phải là chuỗi ký tự' })
-  @IsNotEmpty({ message: 'Mã dự án không được để trống' })
-  @MaxLength(SYSTEM_CONSTANTS.MAX_PROJECT_CODE_LENGTH, {
-    message: `Mã dự án tối đa ${SYSTEM_CONSTANTS.MAX_PROJECT_CODE_LENGTH} ký tự`,
-  })
-  code: string;
-
   @ApiPropertyOptional({
     example: 'Xây dựng phần mềm quản lý công việc và tiến độ nội bộ doanh nghiệp',
     description: 'Mô tả chi tiết dự án',

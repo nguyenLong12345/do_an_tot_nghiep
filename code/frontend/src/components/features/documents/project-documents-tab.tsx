@@ -28,10 +28,12 @@ import {
   FileTextOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { useTranslation } from 'react-i18next';
 import { documentService } from '../../../services/document.service';
 import type { ProjectFile } from '../../../types/document';
 import { useAuth } from '../../../hooks/use-auth';
 import { UserRole } from '../../../types/auth';
+import { formatFileSize } from '../../../utils/file';
 import { ProjectMemberRole, type ProjectMember } from '../../../types/project';
 import { UserAvatar } from '../../common/user-avatar';
 
@@ -45,14 +47,6 @@ interface ProjectDocumentsTabProps {
   projectManagerId: number;
   members: ProjectMember[];
 }
-
-const formatFileSize = (bytes: number): string => {
-  if (bytes === 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
-};
 
 const getFileIcon = (fileName: string, mimeType: string) => {
   const ext = fileName.split('.').pop()?.toLowerCase() || '';
@@ -93,6 +87,7 @@ export const ProjectDocumentsTab: React.FC<ProjectDocumentsTabProps> = ({
   projectManagerId,
   members,
 }) => {
+  const { t } = useTranslation();
   const { user, role } = useAuth();
   const [files, setFiles] = useState<ProjectFile[]>([]);
   const [loading, setLoading] = useState(false);
@@ -119,12 +114,12 @@ export const ProjectDocumentsTab: React.FC<ProjectDocumentsTabProps> = ({
     } catch (err: unknown) {
       const errorMsg =
         (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || 'Không thể tải danh sách tài liệu dự án';
+          ?.message || t('common.error_occurred');
       message.error(errorMsg);
     } finally {
       setLoading(false);
     }
-  }, [projectId]);
+  }, [projectId, t]);
 
   useEffect(() => {
     fetchFiles();
@@ -141,7 +136,7 @@ export const ProjectDocumentsTab: React.FC<ProjectDocumentsTabProps> = ({
     } catch (err: unknown) {
       const errorMsg =
         (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || 'Tải tệp tin thất bại';
+          ?.message || t('common.error_occurred');
       message.error(errorMsg);
     } finally {
       setDownloadingId(null);
@@ -151,12 +146,12 @@ export const ProjectDocumentsTab: React.FC<ProjectDocumentsTabProps> = ({
   const handleDelete = async (fileId: number) => {
     try {
       await documentService.deleteProjectFile(projectId, fileId);
-      message.success('Đã xóa tệp tài liệu thành công');
+      message.success(t('projects.documents_tab.delete_success'));
       setFiles((prev) => prev.filter((f) => f.id !== fileId));
     } catch (err: unknown) {
       const errorMsg =
         (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || 'Không thể xóa tệp tài liệu';
+          ?.message || t('common.error_occurred');
       message.error(errorMsg);
     }
   };
@@ -168,7 +163,7 @@ export const ProjectDocumentsTab: React.FC<ProjectDocumentsTabProps> = ({
     disabled: uploading,
     beforeUpload: (file) => {
       if (file.size > MAX_FILE_SIZE_BYTES) {
-        message.error('Kích thước tệp vượt quá 20MB cho phép!');
+        message.error(t('projects.documents_tab.size_exceeded'));
         return Upload.LIST_IGNORE;
       }
       return true;
@@ -181,13 +176,13 @@ export const ProjectDocumentsTab: React.FC<ProjectDocumentsTabProps> = ({
           projectId,
           file as File,
         );
-        message.success(`Đã tải lên tệp "${(file as File).name}" thành công`);
+        message.success(t('projects.documents_tab.upload_success', { name: (file as File).name }));
         setFiles((prev) => [res.data, ...prev]);
         onSuccess?.(res.data);
       } catch (err: unknown) {
         const errorMsg =
           (err as { response?: { data?: { message?: string } } })?.response
-            ?.data?.message || 'Tải lên tài liệu thất bại';
+            ?.data?.message || t('common.error_occurred');
         message.error(errorMsg);
         onError?.(err as Error);
       } finally {
@@ -204,7 +199,7 @@ export const ProjectDocumentsTab: React.FC<ProjectDocumentsTabProps> = ({
 
   const columns: ColumnsType<ProjectFile> = [
     {
-      title: 'Tên Tài Liệu',
+      title: t('projects.documents_tab.col_name'),
       key: 'fileName',
       render: (_, record: ProjectFile) => {
         const ext = record.fileName.split('.').pop()?.toUpperCase() || 'FILE';
@@ -246,7 +241,7 @@ export const ProjectDocumentsTab: React.FC<ProjectDocumentsTabProps> = ({
       },
     },
     {
-      title: 'Dung Lượng',
+      title: t('projects.documents_tab.col_size'),
       dataIndex: 'fileSize',
       key: 'fileSize',
       width: 130,
@@ -257,7 +252,7 @@ export const ProjectDocumentsTab: React.FC<ProjectDocumentsTabProps> = ({
       ),
     },
     {
-      title: 'Người Tải Lên',
+      title: t('projects.documents_tab.col_uploaded_by'),
       key: 'uploader',
       width: 240,
       render: (_, record: ProjectFile) =>
@@ -274,7 +269,7 @@ export const ProjectDocumentsTab: React.FC<ProjectDocumentsTabProps> = ({
         ),
     },
     {
-      title: 'Thời Gian Tải Lên',
+      title: t('projects.documents_tab.col_uploaded_at'),
       dataIndex: 'createdAt',
       key: 'createdAt',
       width: 180,
@@ -285,7 +280,7 @@ export const ProjectDocumentsTab: React.FC<ProjectDocumentsTabProps> = ({
       ),
     },
     {
-      title: 'Thao Tác',
+      title: t('projects.documents_tab.col_actions'),
       key: 'actions',
       width: 130,
       align: 'right',
@@ -295,7 +290,7 @@ export const ProjectDocumentsTab: React.FC<ProjectDocumentsTabProps> = ({
 
         return (
           <Space size={4}>
-            <Tooltip title="Tải xuống tệp gốc">
+            <Tooltip title={t('projects.documents_tab.download_tooltip')}>
               <Button
                 type="text"
                 size="small"
@@ -306,13 +301,13 @@ export const ProjectDocumentsTab: React.FC<ProjectDocumentsTabProps> = ({
             </Tooltip>
 
             {canDelete && (
-              <Tooltip title="Xóa tài liệu">
+              <Tooltip title={t('projects.documents_tab.delete_tooltip')}>
                 <Popconfirm
-                  title="Xác nhận xóa tài liệu"
-                  description="Bạn có chắc chắn muốn xóa tệp tài liệu này khỏi dự án?"
+                  title={t('projects.documents_tab.delete_confirm_title')}
+                  description={t('projects.documents_tab.delete_confirm_desc')}
                   onConfirm={() => handleDelete(record.id)}
-                  okText="Xóa"
-                  cancelText="Hủy"
+                  okText={t('common.confirm')}
+                  cancelText={t('common.cancel')}
                   okButtonProps={{ danger: true }}
                 >
                   <Button
@@ -339,10 +334,10 @@ export const ProjectDocumentsTab: React.FC<ProjectDocumentsTabProps> = ({
             <InboxOutlined style={{ fontSize: 40, color: '#3b82f6' }} />
           </p>
           <Title level={5} style={{ margin: '0 0 6px 0', color: '#1e293b' }}>
-            Kéo thả tệp tin vào đây hoặc nhấn để duyệt tài liệu
+            {t('projects.documents_tab.upload_title')}
           </Title>
           <Text type="secondary" style={{ fontSize: 13 }}>
-            Hỗ trợ tài liệu PDF, Office (Word, Excel, PowerPoint), hình ảnh và file nén ZIP/RAR. Dung lượng tối đa 20MB.
+            {t('projects.documents_tab.upload_hint')}
           </Text>
         </Dragger>
       </div>
@@ -360,15 +355,15 @@ export const ProjectDocumentsTab: React.FC<ProjectDocumentsTabProps> = ({
       >
         <div>
           <Title level={5} style={{ margin: 0, color: '#0f172a' }}>
-            Danh Mục Tài Liệu ({filteredFiles.length})
+            {t('projects.documents_tab.section_title', { count: filteredFiles.length })}
           </Title>
           <Text type="secondary" style={{ fontSize: 13 }}>
-            Quản lý các tài liệu đính kèm, đặc tả và hồ sơ kỹ thuật của dự án.
+            {t('projects.documents_tab.section_desc')}
           </Text>
         </div>
 
         <Input
-          placeholder="Tìm kiếm tài liệu theo tên..."
+          placeholder={t('projects.documents_tab.search_placeholder')}
           prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
           allowClear
           value={search}

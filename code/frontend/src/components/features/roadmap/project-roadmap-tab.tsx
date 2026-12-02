@@ -31,6 +31,7 @@ import {
 import dayjs from 'dayjs';
 import isoWeek from 'dayjs/plugin/isoWeek';
 import isBetween from 'dayjs/plugin/isBetween';
+import { useTranslation } from 'react-i18next';
 
 dayjs.extend(isoWeek);
 dayjs.extend(isBetween);
@@ -59,6 +60,8 @@ import { MilestoneFormModal } from './milestone-form-modal';
 import { MilestoneDetailDrawer } from './milestone-detail-drawer';
 import { TaskFormModal } from '../tasks/task-form-modal';
 import { TaskDetailModal } from '../tasks/task-detail-modal';
+import { ProgressRemarkStrip } from '../../common/progress-remark-strip';
+import { evaluateProjectRoadmapProgress } from '../../../utils/progress-evaluation.helper';
 
 const { Text } = Typography;
 
@@ -82,6 +85,7 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
   members,
   onTaskClick,
 }) => {
+  const { t, i18n } = useTranslation();
   const { user, role } = useAuth();
   const [roadmaps, setRoadmaps] = useState<Roadmap[]>([]);
   const [milestones, setMilestones] = useState<Milestone[]>([]);
@@ -141,12 +145,12 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
     } catch (err: unknown) {
       const errorMsg =
         (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || 'Không thể tải dữ liệu lộ trình dự án';
+          ?.message || t('common.load_error');
       message.error(errorMsg);
     } finally {
       setLoading(false);
     }
-  }, [projectId]);
+  }, [projectId, t]);
 
   useEffect(() => {
     fetchData();
@@ -181,6 +185,12 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
     }
     return map;
   }, [milestones, allTasks]);
+
+  // Đánh giá và sinh nhận xét tiến độ Lộ trình hiện tại
+  const isEn = i18n.language?.startsWith('en');
+  const roadmapRemark = useMemo(() => {
+    return evaluateProjectRoadmapProgress(milestones, allTasks, isEn);
+  }, [milestones, allTasks, isEn]);
 
   // Toggle mở rộng / thu gọn Milestone
   const toggleMilestone = (mId: number) => {
@@ -219,10 +229,10 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
   const handleDeleteMilestone = async (mId: number) => {
     try {
       await milestoneService.deleteMilestone(mId);
-      message.success('Đã xóa cột mốc thành công');
+      message.success(t('roadmap.drawer.delete_success'));
       fetchData();
     } catch {
-      message.error('Không thể xóa cột mốc');
+      message.error(t('common.error_occurred'));
     }
   };
 
@@ -242,10 +252,10 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
   const handleDeleteTask = async (taskId: number) => {
     try {
       await taskService.deleteTask(taskId);
-      message.success('Đã xóa công việc');
+      message.success(t('tasks.messages.delete_success'));
       fetchData();
     } catch {
-      message.error('Không thể xóa công việc');
+      message.error(t('common.error_occurred'));
     }
   };
 
@@ -262,7 +272,7 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
       if (t.dueDate) dates.push(dayjs(t.dueDate));
     });
 
-    const now = dayjs();
+    const now = dayjs().startOf('day');
     dates.push(now);
 
     let minD = now.subtract(7, 'day');
@@ -297,7 +307,7 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
         const weekEnd = curr.add(6, 'day');
         columns.push({
           key: curr.format('YYYY-WW'),
-          label: `Tuần ${curr.isoWeek()}`,
+          label: `${t('roadmap.week_prefix')} ${curr.isoWeek()}`,
           subLabel: `${curr.format('DD/MM')} - ${weekEnd.format('DD/MM')}`,
           start: curr,
           end: weekEnd,
@@ -337,7 +347,7 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
         const monthEnd = curr.endOf('month');
         columns.push({
           key: curr.format('YYYY-MM'),
-          label: `Tháng ${curr.format('MM/YYYY')}`,
+          label: `${t('roadmap.month_prefix')} ${curr.format('MM/YYYY')}`,
           subLabel: `${curr.format('DD/MM')} - ${monthEnd.format('DD/MM')}`,
           start: curr,
           end: monthEnd,
@@ -357,7 +367,7 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
         totalWidth,
       };
     }
-  }, [milestones, allTasks, timelineScale]);
+  }, [milestones, allTasks, timelineScale, t]);
 
   // Tính vị trí pixel cho 1 khoảng thời gian
   const getBarPosition = useCallback(
@@ -395,7 +405,7 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
   // Vị trí hôm nay (Today Marker)
   const todayPosition = useMemo(() => {
     const { startGrid, totalWidth, totalDays, endGrid } = timelineData;
-    const now = dayjs();
+    const now = dayjs().startOf('day');
     if (now.isBefore(startGrid) || now.isAfter(endGrid)) return null;
 
     const offset = now.diff(startGrid, 'day');
@@ -464,7 +474,7 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
 
   const listTableColumns: ColumnsType<Task> = [
     {
-      title: 'Tên công việc',
+      title: t('tasks.table.task_name'),
       dataIndex: 'title',
       key: 'title',
       render: (title: string, record: Task) => (
@@ -489,21 +499,21 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
       ),
     },
     {
-      title: 'Cột mốc',
+      title: t('tasks.table.milestone'),
       key: 'milestone',
       width: 220,
       render: (_, record) => {
         if (!record.milestoneId) {
           return (
             <Tag color="default" style={{ borderRadius: 4, fontSize: 11 }}>
-              Chưa gắn cột mốc
+              {t('roadmap.unassigned_milestone')}
             </Tag>
           );
         }
         const m = milestones.find((item) => item.id === record.milestoneId);
         if (!m) return '-';
         return (
-          <Tooltip title={`Hạn bàn giao: ${dayjs(m.dueDate).format('DD/MM/YYYY')}`}>
+          <Tooltip title={`${t('roadmap.milestones.due_date')}: ${dayjs(m.dueDate).format('DD/MM/YYYY')}`}>
             <Tag
               color="blue"
               style={{
@@ -521,27 +531,27 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
       },
     },
     {
-      title: 'Trạng thái',
+      title: t('tasks.table.status'),
       dataIndex: 'status',
       key: 'status',
       width: 130,
       render: (status: TaskStatus) => <TaskStatusTag status={status} />,
     },
     {
-      title: 'Độ ưu tiên',
+      title: t('tasks.table.priority'),
       dataIndex: 'priority',
       key: 'priority',
       width: 110,
       render: (priority: TaskPriority) => <TaskPriorityTag priority={priority} />,
     },
     {
-      title: 'Người thực hiện',
+      title: t('tasks.table.assignee'),
       key: 'assignees',
       width: 140,
       render: (_, record) => {
         const assignees = record.assignees || (record.assignee ? [record.assignee] : []);
         if (assignees.length === 0) {
-          return <Text type="secondary" style={{ fontSize: 12 }}>Chưa gán</Text>;
+          return <Text type="secondary" style={{ fontSize: 12 }}>{t('common.unassigned')}</Text>;
         }
         return (
           <Space size={-6}>
@@ -560,7 +570,7 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
       },
     },
     {
-      title: 'Hạn chót',
+      title: t('tasks.table.due_date'),
       dataIndex: 'dueDate',
       key: 'dueDate',
       width: 120,
@@ -581,13 +591,13 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
       },
     },
     {
-      title: 'Thao tác',
+      title: t('common.actions_col'),
       key: 'actions',
       width: 110,
       align: 'right',
       render: (_, record) => (
         <Space size={4}>
-          <Tooltip title="Xem chi tiết">
+          <Tooltip title={t('common.view_details')}>
             <Button
               type="text"
               size="small"
@@ -597,7 +607,7 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
           </Tooltip>
           {isManagerOrAdmin && (
             <>
-              <Tooltip title="Chỉnh sửa">
+              <Tooltip title={t('common.edit')}>
                 <Button
                   type="text"
                   size="small"
@@ -605,13 +615,13 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
                   onClick={() => handleOpenEditTask(record)}
                 />
               </Tooltip>
-              <Tooltip title="Xóa">
+              <Tooltip title={t('common.delete')}>
                 <Popconfirm
-                  title="Xác nhận xóa"
-                  description="Bạn có chắc muốn xóa công việc này?"
+                  title={t('common.confirm_delete')}
+                  description={t('roadmap.delete_task_confirm')}
                   onConfirm={() => handleDeleteTask(record.id)}
-                  okText="Xóa"
-                  cancelText="Hủy"
+                  okText={t('common.delete')}
+                  cancelText={t('common.cancel')}
                   okButtonProps={{ danger: true }}
                 >
                   <Button type="text" size="small" danger icon={<DeleteOutlined />} />
@@ -629,7 +639,7 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
   // ==========================================
   const milestoneTableColumns: ColumnsType<Milestone> = [
     {
-      title: 'Tên cột mốc',
+      title: t('roadmap.milestones.title'),
       dataIndex: 'title',
       key: 'title',
       render: (title: string, record: Milestone) => (
@@ -657,7 +667,7 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
       ),
     },
     {
-      title: 'Thời hạn hoàn thành',
+      title: t('roadmap.milestones.due_date'),
       dataIndex: 'dueDate',
       key: 'dueDate',
       width: 170,
@@ -671,7 +681,7 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
       ),
     },
     {
-      title: 'Tiến độ',
+      title: t('common.progress'),
       key: 'progress',
       width: 220,
       render: (_, record: Milestone) => {
@@ -684,7 +694,7 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
           <div style={{ maxWidth: 180 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
               <Text type="secondary" style={{ fontSize: 11 }}>
-                {done}/{total} việc
+                {done}/{total} {t('roadmap.tasks_count').toLowerCase()}
               </Text>
               <Text strong style={{ fontSize: 11, color: pct === 100 ? '#16a34a' : '#2563eb' }}>
                 {pct}%
@@ -701,14 +711,14 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
       },
     },
     {
-      title: 'Trạng thái',
+      title: t('roadmap.milestones.status'),
       dataIndex: 'status',
       key: 'status',
       width: 140,
       render: (status: MilestoneStatus) => <MilestoneStatusTag status={status} />,
     },
     {
-      title: 'Thao tác',
+      title: t('common.actions_col'),
       key: 'actions',
       width: 140,
       align: 'right',
@@ -720,7 +730,7 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
             onClick={() => handleOpenMilestoneDetail(record)}
             style={{ padding: 0, fontSize: 12 }}
           >
-            Chi tiết
+            {t('common.view_details')}
           </Button>
           {isManagerOrAdmin && (
             <>
@@ -731,11 +741,11 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
                 onClick={() => handleOpenEditMilestone(record)}
               />
               <Popconfirm
-                title="Xóa cột mốc"
-                description={`Xóa cột mốc "${record.title}"?`}
+                title={t('common.confirm_delete')}
+                description={t('roadmap.delete_milestone_confirm')}
                 onConfirm={() => handleDeleteMilestone(record.id)}
-                okText="Xóa"
-                cancelText="Hủy"
+                okText={t('common.delete')}
+                cancelText={t('common.cancel')}
                 okButtonProps={{ danger: true }}
               >
                 <Button size="small" type="text" danger icon={<DeleteOutlined />} />
@@ -758,7 +768,7 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
   return (
     <div style={{ background: '#ffffff', borderRadius: 8 }}>
       {/* ========================================================= */}
-      {/* 1. HEADER & OVERVIEW BAR (KHÔNG DÙNG 4 CARD DASHBOARD)     */}
+      {/* 1. HEADER & OVERVIEW BAR                                  */}
       {/* ========================================================= */}
       <div
         style={{
@@ -775,11 +785,11 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
             <AimOutlined style={{ fontSize: 18, color: '#2563eb' }} />
             <Text strong style={{ fontSize: 16, color: '#0f172a' }}>
-              Lộ Trình & Cột Mốc Dự Án
+              {t('roadmap.tab_title')}
             </Text>
           </div>
           <Text type="secondary" style={{ fontSize: 13 }}>
-            Theo dõi tiến độ tổng thể và thời hạn các cột mốc quan trọng của dự án
+            {t('roadmap.tab_subtitle')}
           </Text>
         </div>
 
@@ -797,15 +807,15 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
             }}
           >
             <Text style={{ fontSize: 12, color: '#334155' }}>
-              <strong style={{ color: '#0f172a' }}>{totalMilestonesCount}</strong> Cột mốc
+              <strong style={{ color: '#0f172a' }}>{totalMilestonesCount}</strong> {t('roadmap.milestones_count')}
             </Text>
             <span style={{ color: '#cbd5e1' }}>•</span>
             <Text style={{ fontSize: 12, color: '#334155' }}>
-              <strong style={{ color: '#0f172a' }}>{totalTasksCount}</strong> Công việc
+              <strong style={{ color: '#0f172a' }}>{totalTasksCount}</strong> {t('roadmap.tasks_count')}
             </Text>
             <span style={{ color: '#cbd5e1' }}>•</span>
             <Text style={{ fontSize: 12, color: overallPercentage === 100 ? '#16a34a' : '#2563eb' }}>
-              <strong>{overallPercentage}%</strong> hoàn thành
+              <strong>{overallPercentage}%</strong> {t('roadmap.completed')}
             </Text>
             <div style={{ width: 60, marginLeft: 4 }}>
               <Progress
@@ -824,10 +834,22 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
               onClick={handleOpenCreateMilestone}
               style={{ fontWeight: 500 }}
             >
-              Thêm Cột Mốc
+              {t('roadmap.create_milestone_btn')}
             </Button>
           )}
         </div>
+      </div>
+
+      {/* ========================================================= */}
+      {/* 1.1. PROGRESS REMARK STRIP (DÒNG NHẬN XÉT TIẾN ĐỘ LỘ TRÌNH) */}
+      {/* ========================================================= */}
+      <div style={{ padding: '12px 20px 0 20px' }}>
+        <ProgressRemarkStrip
+          type={roadmapRemark.type}
+          title={roadmapRemark.title}
+          message={roadmapRemark.message}
+          style={{ marginBottom: 0 }}
+        />
       </div>
 
       {/* ========================================================= */}
@@ -850,9 +872,9 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
           value={viewMode}
           onChange={(val) => setViewMode(val as ViewMode)}
           options={[
-            { label: 'Timeline', value: 'timeline' },
-            { label: 'Danh Sách', value: 'list' },
-            { label: `Cột Mốc (${totalMilestonesCount})`, value: 'milestones' },
+            { label: t('roadmap.view_timeline'), value: 'timeline' },
+            { label: t('roadmap.view_list'), value: 'list' },
+            { label: `${t('roadmap.view_milestones')} (${totalMilestonesCount})`, value: 'milestones' },
           ]}
         />
 
@@ -864,8 +886,8 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
               value={timelineScale}
               onChange={(val) => setTimelineScale(val as TimelineScale)}
               options={[
-                { label: 'Tuần', value: 'week' },
-                { label: 'Tháng', value: 'month' },
+                { label: t('roadmap.scale_week'), value: 'week' },
+                { label: t('roadmap.scale_month'), value: 'month' },
               ]}
             />
 
@@ -875,7 +897,7 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
               disabled={todayPosition === null}
               style={{ fontSize: 12 }}
             >
-              Hôm nay
+              {t('roadmap.today')}
             </Button>
 
             <Space.Compact size="small">
@@ -900,10 +922,10 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
                 description={
                   <div>
                     <Text strong style={{ fontSize: 15, display: 'block', marginBottom: 4 }}>
-                      Lộ trình chưa có cột mốc
+                      {t('roadmap.empty_roadmap')}
                     </Text>
                     <Text type="secondary" style={{ fontSize: 13 }}>
-                      Thêm Milestone để xác định các mục tiêu và thời hạn quan trọng của dự án.
+                      {t('roadmap.empty_roadmap_desc')}
                     </Text>
                   </div>
                 }
@@ -914,7 +936,7 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
                     icon={<PlusOutlined />}
                     onClick={handleOpenCreateMilestone}
                   >
-                    Thêm Cột Mốc Đầu Tiên
+                    {t('roadmap.add_first_milestone')}
                   </Button>
                 )}
               </Empty>
@@ -957,8 +979,8 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
                     color: '#475569',
                   }}
                 >
-                  <span>CỘT MỐC & CÔNG VIỆC</span>
-                  <span>TRẠNG THÁI</span>
+                  <span>{t('roadmap.col_milestone_and_tasks')}</span>
+                  <span>{t('roadmap.col_status')}</span>
                 </div>
 
                 {/* Danh Sách Các Hàng (Milestones và Tasks con) */}
@@ -1138,7 +1160,7 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
                           </span>
                           <span style={{ color: '#94a3b8', fontSize: 14 }}>○</span>
                           <Text strong style={{ fontSize: 13, color: '#475569' }}>
-                            Chưa gắn Milestone
+                            {t('roadmap.unassigned_milestones_group')}
                           </Text>
                           <span
                             style={{
@@ -1153,7 +1175,7 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
                           </span>
                         </div>
                         <Tag color="default" style={{ margin: 0, borderRadius: 4, fontSize: 11 }}>
-                          Tùy chọn
+                          {t('roadmap.optional_badge')}
                         </Tag>
                       </div>
 
@@ -1304,7 +1326,7 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
                           whiteSpace: 'nowrap',
                         }}
                       >
-                        Hôm nay
+                        {t('roadmap.today')}
                       </div>
                     </div>
                   )}
@@ -1336,8 +1358,8 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
                               title={
                                 <div>
                                   <div style={{ fontWeight: 600 }}>{m.title}</div>
-                                  <div>Thời hạn: {dayjs(m.dueDate).format('DD/MM/YYYY')}</div>
-                                  <div>Tiến độ: {pct}% ({doneCount}/{mTasks.length} việc)</div>
+                                  <div>{t('roadmap.milestones.due_date')}: {dayjs(m.dueDate).format('DD/MM/YYYY')}</div>
+                                  <div>{t('common.progress')}: {pct}% ({doneCount}/{mTasks.length} {t('roadmap.tasks_count').toLowerCase()})</div>
                                 </div>
                               }
                             >
@@ -1400,11 +1422,11 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
                                       <div>
                                         <div style={{ fontWeight: 600 }}>{task.title}</div>
                                         <div>
-                                          Thời gian:{' '}
+                                          {t('projects.start_date')}:{' '}
                                           {task.startDate ? dayjs(task.startDate).format('DD/MM') : '?'}{' '}
                                           → {task.dueDate ? dayjs(task.dueDate).format('DD/MM/YYYY') : '?'}
                                         </div>
-                                        <div>Trạng thái: {task.status}</div>
+                                        <div>{t('tasks.table.status')}: {task.status}</div>
                                       </div>
                                     }
                                   >
@@ -1481,9 +1503,9 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
                                   title={
                                     <div>
                                       <div style={{ fontWeight: 600 }}>{task.title}</div>
-                                      <div>(Chưa gắn Milestone)</div>
+                                      <div>({t('roadmap.unassigned_milestone')})</div>
                                       <div>
-                                        Thời gian:{' '}
+                                        {t('projects.start_date')}:{' '}
                                         {task.startDate ? dayjs(task.startDate).format('DD/MM') : '?'}{' '}
                                         → {task.dueDate ? dayjs(task.dueDate).format('DD/MM/YYYY') : '?'}
                                       </div>
@@ -1551,7 +1573,7 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
           >
             <Space size={10} wrap>
               <Input
-                placeholder="Tìm kiếm công việc..."
+                placeholder={t('roadmap.search_tasks_placeholder')}
                 prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -1564,12 +1586,12 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
                 onChange={setSelectedMilestoneFilter}
                 style={{ width: 220 }}
                 options={[
-                  { value: 'ALL', label: 'Tất cả cột mốc' },
+                  { value: 'ALL', label: t('roadmap.all_milestones') },
                   ...milestones.map((m) => ({
                     value: m.id,
                     label: `◆ ${m.title}`,
                   })),
-                  { value: 'UNASSIGNED', label: '○ Chưa gắn cột mốc' },
+                  { value: 'UNASSIGNED', label: `○ ${t('roadmap.unassigned_milestone')}` },
                 ]}
               />
 
@@ -1578,10 +1600,10 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
                 onChange={setSelectedStatusFilter}
                 style={{ width: 160 }}
                 options={[
-                  { value: 'ALL', label: 'Tất cả trạng thái' },
-                  { value: TaskStatus.TODO, label: 'Cần làm' },
-                  { value: TaskStatus.IN_PROGRESS, label: 'Đang thực hiện' },
-                  { value: TaskStatus.DONE, label: 'Hoàn thành' },
+                  { value: 'ALL', label: t('tasks.filters.all_status') },
+                  { value: TaskStatus.TODO, label: t('tasks.status.todo') },
+                  { value: TaskStatus.IN_PROGRESS, label: t('tasks.status.in_progress') },
+                  { value: TaskStatus.DONE, label: t('tasks.status.done') },
                 ]}
               />
             </Space>
@@ -1592,7 +1614,7 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
                 icon={<PlusOutlined />}
                 onClick={() => handleOpenCreateTask()}
               >
-                Thêm Công Việc Mới
+                {t('roadmap.add_task_btn')}
               </Button>
             )}
           </div>
@@ -1605,8 +1627,6 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
               pageSize: 10,
               showSizeChanger: true,
               pageSizeOptions: ['10', '20', '50'],
-              showTotal: (total, range) =>
-                `Hiển thị ${range[0]}-${range[1]} trên tổng số ${total} công việc`,
             }}
             scroll={{ x: 950 }}
           />
@@ -1625,7 +1645,7 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
             }}
           >
             <Text type="secondary" style={{ fontSize: 13 }}>
-              Danh sách các mục tiêu bàn giao trọng điểm của dự án
+              {t('roadmap.milestones_list_subtitle')}
             </Text>
 
             {isManagerOrAdmin && (
@@ -1634,7 +1654,7 @@ export const ProjectRoadmapTab: React.FC<ProjectRoadmapTabProps> = ({
                 icon={<PlusOutlined />}
                 onClick={handleOpenCreateMilestone}
               >
-                Tạo Cột Mốc Mới
+                {t('roadmap.create_milestone_btn')}
               </Button>
             )}
           </div>

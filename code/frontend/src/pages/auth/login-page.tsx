@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Card, Form, Input, Button, Typography, Space, Alert, Tag } from 'antd';
-
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/use-auth';
 import type { LoginPayload } from '../../types/auth';
@@ -8,6 +8,7 @@ import type { LoginPayload } from '../../types/auth';
 const { Title, Text } = Typography;
 
 export const LoginPage: React.FC = () => {
+  const { t } = useTranslation();
   const [form] = Form.useForm<LoginPayload>();
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -23,7 +24,7 @@ export const LoginPage: React.FC = () => {
     } catch (error: any) {
       const msg =
         error.response?.data?.message ||
-        'Đăng nhập không thành công. Vui lòng kiểm tra lại email hoặc mật khẩu.';
+        t('auth.login.error_message');
       setErrorMessage(msg);
     } finally {
       setLoading(false);
@@ -50,10 +51,10 @@ export const LoginPage: React.FC = () => {
     >
       <div style={{ textAlign: 'center', marginBottom: 24 }}>
         <Title level={3} style={{ marginBottom: 6, color: '#0f172a', fontWeight: 600 }}>
-          Đăng Nhập
+          {t('auth.login.title')}
         </Title>
         <Text type="secondary" style={{ fontSize: 13, color: '#64748b' }}>
-          Nhập thông tin xác thực để truy cập hệ thống doanh nghiệp
+          {t('auth.login.subtitle')}
         </Text>
       </div>
 
@@ -70,14 +71,13 @@ export const LoginPage: React.FC = () => {
         form={form}
         layout="vertical"
         onFinish={handleFinish}
-        requiredMark={false}
       >
         <Form.Item
-          label={<span style={{ fontWeight: 500, color: '#334155' }}>Email công việc</span>}
+          label={<span style={{ fontWeight: 500, color: '#334155' }}>{t('auth.login.email_label')}</span>}
           name="email"
           rules={[
-            { required: true, message: 'Vui lòng nhập email công việc' },
-            { type: 'email', message: 'Email không đúng định dạng' },
+            { required: true, message: t('auth.login.validation.email_required') },
+            { type: 'email', message: t('auth.login.validation.email_invalid') },
           ]}
         >
           <Input
@@ -87,11 +87,10 @@ export const LoginPage: React.FC = () => {
         </Form.Item>
 
         <Form.Item
-          label={<span style={{ fontWeight: 500, color: '#334155' }}>Mật khẩu</span>}
+          label={<span style={{ fontWeight: 500, color: '#334155' }}>{t('auth.login.password_label')}</span>}
           name="password"
           rules={[
-            { required: true, message: 'Vui lòng nhập mật khẩu' },
-            { min: 6, message: 'Mật khẩu phải từ 6 ký tự trở lên' },
+            { required: true, message: t('auth.login.validation.password_required') },
           ]}
         >
           <Input.Password
@@ -109,19 +108,19 @@ export const LoginPage: React.FC = () => {
             loading={loading}
             style={{ fontWeight: 500, height: 42 }}
           >
-            Đăng nhập
+            {t('auth.login.submit_button')}
           </Button>
         </Form.Item>
 
         <div style={{ textAlign: 'center', marginBottom: 20 }}>
           <Space>
-            <Text type="secondary" style={{ fontSize: 13 }}>Quên mật khẩu?</Text>
+            <Text type="secondary" style={{ fontSize: 13 }}>{t('auth.login.forgot_password')}</Text>
             <Button
               type="link"
               style={{ padding: 0, fontSize: 13 }}
               onClick={() => navigate('/forgot-password')}
             >
-              Khôi phục ngay
+              {t('common.actions.detail')}
             </Button>
           </Space>
         </div>
@@ -139,7 +138,7 @@ export const LoginPage: React.FC = () => {
             type="secondary"
             style={{ fontSize: 12, display: 'block', marginBottom: 8, fontWeight: 500 }}
           >
-            Tài khoản demo:
+            Demo Accounts:
           </Text>
           <Space size={[6, 6]} wrap>
             <Tag

@@ -11,7 +11,9 @@ import {
 } from 'antd';
 import { CalendarOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
+import { useTranslation } from 'react-i18next';
 import { extensionService } from '../../../services/extension.service';
+import { getErrorMessage } from '../../../utils/error';
 
 const { Text } = Typography;
 
@@ -37,6 +39,7 @@ export const RequestExtensionModal: React.FC<RequestExtensionModalProps> = ({
   taskTitle,
   currentDueDate,
 }) => {
+  const { t } = useTranslation();
   const [form] = Form.useForm<FormValues>();
   const [loading, setLoading] = useState(false);
 
@@ -47,13 +50,11 @@ export const RequestExtensionModal: React.FC<RequestExtensionModalProps> = ({
         proposedDueDate: values.proposedDueDate.format('YYYY-MM-DD'),
         reason: values.reason.trim(),
       });
-      message.success('Đã gửi yêu cầu gia hạn thành công! Vui lòng chờ PM phê duyệt.');
+      message.success(t('extensions.request_modal.success'));
       form.resetFields();
       onSuccess();
     } catch (error: any) {
-      message.error(
-        error.response?.data?.message || 'Gửi yêu cầu xin gia hạn thất bại. Vui lòng thử lại!',
-      );
+      message.error(getErrorMessage(error, t('common.error_occurred')));
     } finally {
       setLoading(false);
     }
@@ -63,12 +64,12 @@ export const RequestExtensionModal: React.FC<RequestExtensionModalProps> = ({
 
   return (
     <Modal
-      title="Xin Gia Hạn Deadline Công Việc"
+      title={t('extensions.request_modal.title')}
       open={open}
       onCancel={onCancel}
       onOk={() => form.submit()}
-      okText="Gửi Yêu Cầu"
-      cancelText="Hủy Bỏ"
+      okText={t('extensions.request_modal.submit_btn')}
+      cancelText={t('extensions.request_modal.cancel_btn')}
       confirmLoading={loading}
       width={560}
       destroyOnClose
@@ -79,7 +80,7 @@ export const RequestExtensionModal: React.FC<RequestExtensionModalProps> = ({
           showIcon
           message={
             <span>
-              Công việc: <Text strong>{taskTitle}</Text>
+              {t('extensions.request_modal.task_label')} <Text strong>{taskTitle}</Text>
             </span>
           }
           style={{ marginBottom: 18 }}
@@ -89,7 +90,6 @@ export const RequestExtensionModal: React.FC<RequestExtensionModalProps> = ({
           form={form}
           layout="vertical"
           onFinish={handleFinish}
-          requiredMark={false}
         >
           <div
             style={{
@@ -104,29 +104,29 @@ export const RequestExtensionModal: React.FC<RequestExtensionModalProps> = ({
             }}
           >
             <Text type="secondary" style={{ fontSize: 13 }}>
-              Hạn hoàn thành hiện tại:
+              {t('extensions.request_modal.current_due_label')}
             </Text>
             <Space size={6}>
               <CalendarOutlined style={{ color: '#64748b' }} />
               <Text strong style={{ color: '#0f172a' }}>
                 {currentDueDate
                   ? dayjs(currentDueDate).format('DD/MM/YYYY')
-                  : 'Chưa thiết lập'}
+                  : t('extensions.request_modal.not_set')}
               </Text>
             </Space>
           </div>
 
           <Form.Item
             name="proposedDueDate"
-            label="Hạn hoàn thành mới đề xuất"
+            label={t('extensions.request_modal.proposed_due_label')}
             rules={[
-              { required: true, message: 'Vui lòng chọn ngày hoàn thành mới' },
+              { required: true, message: t('extensions.request_modal.proposed_due_required') },
             ]}
           >
             <DatePicker
               style={{ width: '100%' }}
               format="DD/MM/YYYY"
-              placeholder="Chọn ngày đề xuất hoàn thành mới"
+              placeholder={t('extensions.request_modal.proposed_due_placeholder')}
               disabledDate={(current) =>
                 Boolean(current && current <= minSelectableDate.endOf('day'))
               }
@@ -135,18 +135,18 @@ export const RequestExtensionModal: React.FC<RequestExtensionModalProps> = ({
 
           <Form.Item
             name="reason"
-            label="Lý do xin gia hạn"
+            label={t('extensions.request_modal.reason_label')}
             rules={[
-              { required: true, message: 'Vui lòng nhập lý do xin gia hạn' },
-              { min: 5, message: 'Lý do phải có ít nhất 5 ký tự' },
-              { max: 2000, message: 'Lý do không được vượt quá 2000 ký tự' },
+              { required: true, message: t('extensions.request_modal.reason_required') },
+              { min: 5, message: t('extensions.request_modal.reason_min') },
+              { max: 2000, message: t('extensions.request_modal.reason_max') },
             ]}
           >
             <Input.TextArea
               rows={4}
               maxLength={2000}
               showCount
-              placeholder="Trình bày rõ khó khăn, vướng mắc phát sinh hoặc phụ thuộc kỹ thuật dẫn đến đề xuất gia hạn..."
+              placeholder={t('extensions.request_modal.reason_placeholder')}
             />
           </Form.Item>
         </Form>

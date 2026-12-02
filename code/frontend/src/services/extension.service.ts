@@ -74,4 +74,17 @@ export const extensionService = {
     );
     return response.data;
   },
+
+  /**
+   * Lấy toàn bộ yêu cầu gia hạn theo phạm vi quyền hạn (cho trang /extensions tập trung)
+   */
+  async getAllExtensions(
+    params?: QueryDeadlineExtensionParams,
+  ): Promise<ApiResponse<DeadlineExtension[]>> {
+    const response = await apiClient.get<ApiResponse<DeadlineExtension[]>>(
+      `/deadline-extensions`,
+      { params },
+    );
+    return response.data;
+  },
 };

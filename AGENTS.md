@@ -44,9 +44,10 @@ Agent **không được phép** thực hiện bất kỳ hành vi nào dưới �
 12. ❌ **Cấm dùng phong cách "AI Code / Template AI" trên UI**:
     - Không gắn prefix icon trang trí (`UserOutlined`, `MailOutlined`, `LockOutlined`...) trong các ô input chuẩn B2B.
     - Không gắn icon màu sắc trước Card Title hoặc Modal Title. Tiêu đề phải là chuỗi văn bản phân cấp rõ ràng.
-    - Không để xuất hiện chú thích `(option)` / `(Tùy chọn)` trên Form. Mọi `<Form>` Ant Design phải đặt `requiredMark={false}`.
+    - Các trường bắt buộc điền trên Form phải hiển thị dấu sao đỏ (*). Tuyệt đối không để xuất hiện chú thích `(option)` / `(Tùy chọn)` trên Form. Không dùng `requiredMark={false}` vì sẽ làm mất dấu sao đỏ của các trường bắt buộc.
     - Không thêm các nút thừa gây rối: nút "Làm mới" (refresh) tràn lan, nút "Khôi phục ban đầu" (reset), nút "Quay lại hồ sơ".
     - Không hiển thị ID kỹ thuật thô (`#id`, mã task, mã tài khoản) ra UI người dùng. Cột thời hạn task chỉ hiển thị hạn hoàn thành (`dueDate`).
+    - Không render tên/email trùng lặp cạnh component `<UserAvatar>`: `<UserAvatar>` mặc định đã render cả avatar lẫn họ tên (`fullName`, `showName=true`) và subtitle. Tuyệt đối KHÔNG bọc `<UserAvatar>` cùng `<Text>`, `<span>`, `<div>` hiển thị lại tên nếu không đặt `showName={false}`. Trùng lặp này trong các cột Table làm tràn layout và gây ra **lỗi chữ bị rớt dòng từng ký tự theo chiều dọc** (`vertical text wrapping`). Khi hiển thị danh tính trong Table, chỉ dùng `<UserAvatar fullName={...} avatarUrl={...} subtitle={...} size="small" />` và cấp đủ `width: 200-240`.
 13. ❌ **Cấm lưu URL avatar bên ngoài khi user upload**: Tệp đại diện phải được upload qua `multipart/form-data`, lưu trữ cục bộ trong thư mục tĩnh `uploads/avatars/` của backend và tự động dọn dẹp file cũ trên đĩa khi cập nhật.
 14. ❌ **Cấm mật khẩu khởi tạo tùy tiện**: Khi Admin tạo tài khoản nhân sự mới, mật khẩu mặc định khởi tạo luôn là `123456`.
 15. ❌ **Cấm bỏ qua Code Graph**: Tuyệt đối không code "mò mẫm". Bắt buộc phải tra cứu [docs/codegraph.md](file:///d:/project-htqlcv/docs/codegraph.md) để nắm toàn bộ chuỗi quan hệ End-to-End (`Entity ↔ DTO ↔ Service ↔ Controller ↔ Client API ↔ UI Component`) trước khi code mới hoặc fix bug, và phải cập nhật file này nếu có thay đổi kiến trúc.

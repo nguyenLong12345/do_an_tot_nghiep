@@ -1,0 +1,41 @@
+export const nav = {
+  dashboard: 'Overview',
+  home: 'Home',
+  projects: 'Projects',
+  groups: {
+    overview: 'OVERVIEW',
+    management: 'MANAGEMENT',
+    workspace: 'WORKSPACE',
+    reports_and_system: 'REPORTS & SYSTEM',
+    analytics_and_system: 'ANALYTICS & SYSTEM',
+    system: 'SYSTEM',
+  },
+  items: {
+    dashboard: 'Overview',
+    users: 'Users',
+    members: 'Members',
+    projects: 'Projects',
+    my_projects: 'My Projects',
+    tasks: 'Tasks',
+    my_tasks: 'My Tasks',
+    roadmap: 'Roadmap',
+    extensions: 'Deadline Extensions',
+    my_extensions: 'My Deadline Extensions',
+    reports: 'Statistical Reports',
+    notifications: 'Notifications',
+    activities: 'Activity Logs',
+  },
+  header: {
+    search_placeholder: 'Search projects, tasks...',
+    brand_subtitle: 'Project & Task Management',
+  },
+  user_menu: {
+    profile: 'My Profile',
+    notifications: 'My Notifications',
+    change_password: 'Reset Password',
+    logout: 'Sign Out',
+  },
+  footer: {
+    version: 'Version 1.0.0',
+  },
+};

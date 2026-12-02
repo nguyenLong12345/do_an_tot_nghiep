@@ -48,6 +48,7 @@ Quy định này áp dụng cho toàn bộ codebase (cả Frontend và Backend).
   * **Cấu hình Form bắt buộc**: Mọi `<Form>` của Ant Design phải luôn đặt `requiredMark={false}` để triệt tiêu dòng chú thích tự động `(option)` / `(Tùy chọn)`.
   * **Ẩn ID kỹ thuật thô**: Không hiển thị `#id`, mã tài khoản, hoặc mã task (`#TASK-xxx`) trên giao diện người dùng cuối trừ khi có yêu cầu đặc tả nghiệp vụ riêng.
   * **Cột thời hạn Task**: Chỉ hiển thị ngày/giờ hạn hoàn thành (`dueDate`), không cần hiển thị ngày bắt đầu làm chật chội bảng.
+  * **Chuẩn hiển thị Danh tính & Avatar (`UserAvatar`)**: Component `<UserAvatar>` mặc định đã render ảnh đại diện, tên (`fullName`, mặc định `showName={true}`) và chức vụ/email (`subtitle`). Tuyệt đối KHÔNG render thẻ Text/span tên song song với `UserAvatar` mà quên đặt `showName={false}`, vì sẽ gây trùng lặp tên 2 lần và làm bóp nghẹt độ rộng cột Table, dẫn đến chữ rớt dòng từng ký tự theo chiều dọc (`vertical text wrapping`). Khi hiển thị trong cột Table, ưu tiên dùng trực tiếp `<UserAvatar fullName={...} avatarUrl={...} subtitle={...} size="small" />` và cấp đủ width cho cột (200-240px).
 * **Backend**:
   * Không hard-code các giá trị cấu hình nhạy cảm (JWT secret, DB host, DB password, mail credentials). Luôn đọc từ `ConfigService` hoặc biến môi trường `.env`.
   * Mật khẩu khởi tạo mặc định khi tạo tài khoản nhân sự mới là `123456` (được định nghĩa trong constants của hệ thống).

@@ -8,7 +8,6 @@ import {
   ConnectedSocket,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import { Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 
 @WebSocketGateway({
@@ -20,8 +19,6 @@ import { JwtService } from '@nestjs/jwt';
 export class EventsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
   server: Server;
-
-  private readonly logger = new Logger(EventsGateway.name);
 
   constructor(private readonly jwtService: JwtService) {}
 
@@ -43,14 +40,13 @@ export class EventsGateway implements OnGatewayConnection, OnGatewayDisconnect {
           await client.join(`user_${userId}`);
         }
       }
-      this.logger.log(`Client connected: ${client.id}`);
     } catch {
-      this.logger.debug(`Client connection without valid token: ${client.id}`);
+      // Bỏ qua kết nối không hợp lệ
     }
   }
 
   handleDisconnect(client: Socket) {
-    this.logger.log(`Client disconnected: ${client.id}`);
+    void client;
   }
 
   @SubscribeMessage('join_task')
@@ -60,7 +56,6 @@ export class EventsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   ) {
     if (data?.taskId) {
       await client.join(`task_${data.taskId}`);
-      this.logger.debug(`Socket ${client.id} joined task_${data.taskId}`);
       return { success: true, room: `task_${data.taskId}` };
     }
   }
@@ -72,7 +67,6 @@ export class EventsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   ) {
     if (data?.taskId) {
       await client.leave(`task_${data.taskId}`);
-      this.logger.debug(`Socket ${client.id} left task_${data.taskId}`);
       return { success: true, room: `task_${data.taskId}` };
     }
   }
@@ -84,7 +78,6 @@ export class EventsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   ) {
     if (data?.projectId) {
       await client.join(`project_${data.projectId}`);
-      this.logger.debug(`Socket ${client.id} joined project_${data.projectId}`);
       return { success: true, room: `project_${data.projectId}` };
     }
   }
@@ -96,7 +89,6 @@ export class EventsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   ) {
     if (data?.projectId) {
       await client.leave(`project_${data.projectId}`);
-      this.logger.debug(`Socket ${client.id} left project_${data.projectId}`);
       return { success: true, room: `project_${data.projectId}` };
     }
   }

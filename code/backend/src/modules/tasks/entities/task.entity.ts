@@ -59,10 +59,10 @@ export class Task {
   creatorId: number;
 
   @Column({ name: 'start_date', type: 'date', nullable: true })
-  startDate?: string;
+  startDate?: string | null;
 
   @Column({ name: 'due_date', type: 'date', nullable: true })
-  dueDate?: string;
+  dueDate?: string | null;
 
   @Column({ name: 'completed_at', type: 'timestamp', nullable: true })
   completedAt?: Date;

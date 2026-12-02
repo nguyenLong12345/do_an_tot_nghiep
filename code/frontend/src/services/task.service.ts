@@ -71,4 +71,18 @@ export const taskService = {
     const response = await apiClient.delete<ApiResponse<void>>(`/tasks/${id}`);
     return response.data;
   },
+
+  async getMyNewTasks(): Promise<ApiResponse<Task[]>> {
+    const response = await apiClient.get<ApiResponse<Task[]>>('/tasks/my-new-tasks');
+    return response.data;
+  },
+
+  async acknowledgeNewTasks(
+    taskIds?: number[],
+  ): Promise<ApiResponse<{ success: boolean; affected: number }>> {
+    const response = await apiClient.patch<
+      ApiResponse<{ success: boolean; affected: number }>
+    >('/tasks/my-new-tasks/acknowledge', { taskIds });
+    return response.data;
+  },
 };

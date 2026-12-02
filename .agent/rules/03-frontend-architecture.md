@@ -87,6 +87,7 @@ Chắt lọc từ tiêu chuẩn thiết kế giao diện chất lượng cao, t�
   * Form Ant Design: Luôn cấu hình `requiredMark={false}` trên `<Form>` để không tự động sinh chữ `(option)` / `(Tùy chọn)`.
   * Dọn sạch nút thừa: Không tạo nút "Làm mới" (refresh) tràn lan, không tạo nút "Khôi phục ban đầu" (reset form), không tạo nút "Quay lại hồ sơ" thừa thãi.
   * Ẩn ID kỹ thuật thô: Không hiển thị `#id`, mã tài khoản, mã task trên giao diện. Cột thời hạn task chỉ hiển thị hạn hoàn thành (`dueDate`).
+  * Chuẩn hiển thị danh tính & `<UserAvatar>`: Không render trùng lặp thẻ Text tên cạnh `<UserAvatar>`. Tránh hoàn toàn lỗi chữ rớt dòng từng ký tự theo chiều dọc trên các cột bảng (`vertical text wrapping`).
 * **Dữ liệu mẫu chân thực (Realistic Domain Data)**:
   * Tuyệt đối tránh các placeholder sáo rỗng kiểu AI như `"Task 1"`, `"User A"`, `"Title test"`, `"Lorem ipsum"`.
   * Luôn sử dụng dữ liệu bám sát thực tế doanh nghiệp công nghệ: *"Tích hợp cổng thanh toán VNPay"*, *"Thiết kế schema CSDL cho Sprint 1"*, *"Viết unit test cho auth module"*, deadline và tên thành viên thực tế.

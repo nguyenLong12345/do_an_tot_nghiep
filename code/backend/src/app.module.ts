@@ -18,6 +18,10 @@ import { EventsModule } from './modules/events/events.module';
 import { ProjectFilesModule } from './modules/project-files/project-files.module';
 import { RoadmapsModule } from './modules/roadmaps/roadmaps.module';
 import { MilestonesModule } from './modules/milestones/milestones.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
+import { ActivityLogsModule } from './modules/activity-logs/activity-logs.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { ReportsModule } from './modules/reports/reports.module';
 
 @Module({
   imports: [
@@ -38,6 +42,10 @@ import { MilestonesModule } from './modules/milestones/milestones.module';
     ProjectFilesModule,
     RoadmapsModule,
     MilestonesModule,
+    NotificationsModule,
+    ActivityLogsModule,
+    DashboardModule,
+    ReportsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

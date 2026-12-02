@@ -3,7 +3,6 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
-  Logger,
   OnApplicationBootstrap,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -12,23 +11,30 @@ import { Task } from './entities/task.entity';
 import { Project } from '../projects/entities/project.entity';
 import { ProjectMember } from '../project-members/entities/project-member.entity';
 import { User } from '../users/entities/user.entity';
+import { Notification } from '../notifications/entities/notification.entity';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { UpdateTaskStatusDto } from './dto/update-task-status.dto';
 import { QueryTaskDto } from './dto/query-task.dto';
 import {
+  ActivityAction,
+  ActivityEntityType,
+  NotificationType,
   ProjectMemberRole,
+  ReferenceType,
   TaskPriority,
   TaskStatus,
   UserRole,
   UserStatus,
 } from '../../common/constants/system.constant';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
+import { EventsGateway } from '../events/events.gateway';
+import { NotificationsService } from '../notifications/notifications.service';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
+import { compareDateStrings, getLocalDateString } from '../../common/utils/date.util';
 
 @Injectable()
 export class TasksService implements OnApplicationBootstrap {
-  private readonly logger = new Logger(TasksService.name);
-
   constructor(
     @InjectRepository(Task)
     private readonly taskRepository: Repository<Task>,
@@ -38,6 +44,11 @@ export class TasksService implements OnApplicationBootstrap {
     private readonly memberRepository: Repository<ProjectMember>,
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
+    @InjectRepository(Notification)
+    private readonly notificationRepository: Repository<Notification>,
+    private readonly eventsGateway: EventsGateway,
+    private readonly notificationsService: NotificationsService,
+    private readonly activityLogsService: ActivityLogsService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -47,9 +58,8 @@ export class TasksService implements OnApplicationBootstrap {
   private async seedInitialTasks(): Promise<void> {
     const count = await this.taskRepository.count();
     if (count === 0) {
-      this.logger.log('Cơ sở dữ liệu công việc trống. Đang khởi tạo dữ liệu task mẫu...');
       const firstProject = await this.projectRepository.findOne({
-        where: { code: 'PRJ-ERP-2026' },
+        order: { id: 'ASC' },
       });
 
       if (firstProject) {
@@ -129,7 +139,6 @@ export class TasksService implements OnApplicationBootstrap {
             dueDate: '2026-10-25',
           },
         ]);
-        this.logger.log('Khởi tạo thành công 5 công việc mẫu cho dự án PRJ-ERP-2026.');
       }
     } else {
       // Tự động đồng bộ các task hiện có sang quan hệ ManyToMany task_assignees
@@ -207,8 +216,8 @@ export class TasksService implements OnApplicationBootstrap {
     // 7. Lọc Task Quá Hạn:
     if (query.isOverdue) {
       qb.andWhere(
-        'task.dueDate IS NOT NULL AND task.dueDate < CURRENT_DATE AND task.status != :doneStatus',
-        { doneStatus: TaskStatus.DONE },
+        'task.dueDate IS NOT NULL AND task.dueDate < :today AND task.status != :doneStatus',
+        { today: getLocalDateString(), doneStatus: TaskStatus.DONE },
       );
     }
 
@@ -375,6 +384,16 @@ export class TasksService implements OnApplicationBootstrap {
       }
     }
 
+    if (
+      createTaskDto.startDate &&
+      createTaskDto.dueDate &&
+      compareDateStrings(createTaskDto.startDate, createTaskDto.dueDate) > 0
+    ) {
+      throw new BadRequestException(
+        'Ngày bắt đầu không được lớn hơn hạn hoàn thành công việc',
+      );
+    }
+
     const status = createTaskDto.status || TaskStatus.TODO;
     const task = this.taskRepository.create({
       projectId,
@@ -392,7 +411,52 @@ export class TasksService implements OnApplicationBootstrap {
     });
 
     const saved = await this.taskRepository.save(task);
-    return this.findOne(saved.id, currentUser);
+    const fullTask = await this.findOne(saved.id, currentUser);
+
+    // Ghi vết audit log
+    await this.activityLogsService.log({
+      userId: currentUser.id,
+      projectId,
+      action: ActivityAction.CREATE,
+      entityType: ActivityEntityType.TASK,
+      entityId: saved.id,
+      details: `Tạo công việc "${saved.title}"`,
+    });
+
+    // Gửi thông báo cho nhân sự được phân công (nếu không phải chính người tạo)
+    if (assignees && assignees.length > 0) {
+      for (const assignee of assignees) {
+        if (assignee.id !== currentUser.id) {
+          await this.notificationsService.create({
+            userId: assignee.id,
+            title: 'Phân công công việc mới',
+            content: `Bạn được phân công công việc "${saved.title}" trong dự án ${project.name}`,
+            type: NotificationType.TASK_ASSIGNED,
+            referenceType: ReferenceType.TASK,
+            referenceId: saved.id,
+            projectId: project.id,
+          });
+        }
+      }
+    }
+
+    // Gửi thông báo công việc mới cho Quản lý dự án (nếu người tạo không phải chính PM)
+    if (project.managerId && project.managerId !== currentUser.id) {
+      await this.notificationsService.create({
+        userId: project.managerId,
+        title: 'Công việc mới trong dự án',
+        content: `${currentUser.fullName} đã tạo công việc "${saved.title}" trong dự án ${project.name}`,
+        type: NotificationType.TASK_CREATED,
+        referenceType: ReferenceType.TASK,
+        referenceId: saved.id,
+        projectId: project.id,
+      });
+    }
+
+    // Phát sự kiện realtime tới toàn bộ dự án
+    this.eventsGateway.emitToProject(projectId, 'task:assigned', fullTask);
+
+    return fullTask;
   }
 
   async update(
@@ -461,6 +525,25 @@ export class TasksService implements OnApplicationBootstrap {
       }
     }
 
+    const nextStartDate =
+      updateTaskDto.startDate !== undefined
+        ? updateTaskDto.startDate
+        : task.startDate;
+    const nextDueDate =
+      updateTaskDto.dueDate !== undefined
+        ? updateTaskDto.dueDate
+        : task.dueDate;
+
+    if (
+      nextStartDate &&
+      nextDueDate &&
+      compareDateStrings(nextStartDate, nextDueDate) > 0
+    ) {
+      throw new BadRequestException(
+        'Ngày bắt đầu không được lớn hơn hạn hoàn thành công việc',
+      );
+    }
+
     if (updateTaskDto.title) {
       task.title = updateTaskDto.title.trim();
     }
@@ -490,7 +573,53 @@ export class TasksService implements OnApplicationBootstrap {
     }
 
     await this.taskRepository.save(task);
-    return this.findOne(id, currentUser);
+    const updatedTask = await this.findOne(id, currentUser);
+
+    // Ghi vết audit log
+    await this.activityLogsService.log({
+      userId: currentUser.id,
+      projectId: task.projectId,
+      action: ActivityAction.UPDATE,
+      entityType: ActivityEntityType.TASK,
+      entityId: task.id,
+      details: `Cập nhật thông tin công việc "${task.title}"`,
+    });
+
+    if (task.assignees && task.assignees.length > 0) {
+      for (const assignee of task.assignees) {
+        if (assignee.id !== currentUser.id) {
+          await this.notificationsService.create({
+            userId: assignee.id,
+            title: 'Cập nhật công việc',
+            content: `Công việc "${task.title}" vừa được cập nhật thông tin`,
+            type: NotificationType.TASK_UPDATED,
+            referenceType: ReferenceType.TASK,
+            referenceId: task.id,
+            projectId: task.projectId,
+          });
+        }
+      }
+    }
+
+    // Nếu người cập nhật không phải Quản lý dự án, thông báo thêm cho PM
+    if (
+      task.project?.managerId &&
+      task.project.managerId !== currentUser.id &&
+      !task.assignees?.some((a) => a.id === task.project.managerId)
+    ) {
+      await this.notificationsService.create({
+        userId: task.project.managerId,
+        title: 'Cập nhật công việc',
+        content: `${currentUser.fullName} đã cập nhật thông tin công việc "${task.title}"`,
+        type: NotificationType.TASK_UPDATED,
+        referenceType: ReferenceType.TASK,
+        referenceId: task.id,
+        projectId: task.projectId,
+      });
+    }
+
+    this.eventsGateway.emitToProject(task.projectId, 'task:updated', updatedTask);
+    return updatedTask;
   }
 
   async updateStatus(
@@ -522,6 +651,7 @@ export class TasksService implements OnApplicationBootstrap {
     }
 
     if (updateStatusDto.status !== task.status) {
+      const oldStatus = task.status;
       if (updateStatusDto.status === TaskStatus.DONE) {
         task.completedAt = new Date();
       } else {
@@ -529,6 +659,54 @@ export class TasksService implements OnApplicationBootstrap {
       }
       task.status = updateStatusDto.status;
       await this.taskRepository.save(task);
+
+      const fullTask = await this.findOne(id, currentUser);
+
+      // Ghi vết audit log
+      await this.activityLogsService.log({
+        userId: currentUser.id,
+        projectId: task.projectId,
+        action: ActivityAction.STATUS_CHANGE,
+        entityType: ActivityEntityType.TASK,
+        entityId: task.id,
+        details: `Đổi trạng thái công việc "${task.title}" từ ${oldStatus} sang ${task.status}`,
+      });
+
+      // Phát realtime qua Socket.IO tới toàn bộ dự án và room của task
+      this.eventsGateway.emitToProject(task.projectId, 'task:status-changed', fullTask);
+      this.eventsGateway.emitToTask(task.id, 'task:status-changed', fullTask);
+
+      // Gửi notification cho PM nếu người đổi không phải PM
+      if (task.project.managerId && task.project.managerId !== currentUser.id) {
+        await this.notificationsService.create({
+          userId: task.project.managerId,
+          title: 'Cập nhật trạng thái công việc',
+          content: `${currentUser.fullName} đã chuyển trạng thái công việc "${task.title}" sang ${task.status}`,
+          type: NotificationType.TASK_STATUS_CHANGED,
+          referenceType: ReferenceType.TASK,
+          referenceId: task.id,
+          projectId: task.projectId,
+        });
+      }
+
+      // Gửi notification cho assignee nếu người đổi không phải assignee
+      if (task.assignees && task.assignees.length > 0) {
+        for (const assignee of task.assignees) {
+          if (assignee.id !== currentUser.id && assignee.id !== task.project.managerId) {
+            await this.notificationsService.create({
+              userId: assignee.id,
+              title: 'Trạng thái công việc đã thay đổi',
+              content: `Công việc "${task.title}" đã được chuyển sang trạng thái ${task.status}`,
+              type: NotificationType.TASK_STATUS_CHANGED,
+              referenceType: ReferenceType.TASK,
+              referenceId: task.id,
+              projectId: task.projectId,
+            });
+          }
+        }
+      }
+
+      return fullTask;
     }
 
     return this.findOne(id, currentUser);
@@ -559,6 +737,78 @@ export class TasksService implements OnApplicationBootstrap {
       }
     }
 
+    // Ghi vết audit log trước khi xóa
+    await this.activityLogsService.log({
+      userId: currentUser.id,
+      projectId: task.projectId,
+      action: ActivityAction.DELETE,
+      entityType: ActivityEntityType.TASK,
+      entityId: task.id,
+      details: `Xóa công việc "${task.title}"`,
+    });
+
     await this.taskRepository.remove(task);
+  }
+
+  /**
+   * Lấy danh sách các công việc mới được phân công cho người dùng mà chưa xác nhận/chưa đọc
+   */
+  async findMyNewTasks(userId: number): Promise<Task[]> {
+    const unreadNotifs = await this.notificationRepository.find({
+      where: {
+        userId,
+        type: NotificationType.TASK_ASSIGNED,
+        isRead: false,
+      },
+      select: { referenceId: true },
+    });
+
+    const taskIds = unreadNotifs
+      .map((n) => n.referenceId)
+      .filter((id): id is number => typeof id === 'number');
+
+    if (taskIds.length === 0) {
+      return [];
+    }
+
+    return this.taskRepository.find({
+      where: {
+        id: In(taskIds),
+        status: In([TaskStatus.TODO, TaskStatus.IN_PROGRESS]),
+      },
+      relations: {
+        project: true,
+        assignees: true,
+        creator: true,
+      },
+      order: {
+        dueDate: 'ASC',
+        createdAt: 'DESC',
+      },
+    });
+  }
+
+  /**
+   * Đánh dấu xác nhận đã xem các công việc mới (chuyển notification sang isRead = true)
+   */
+  async acknowledgeNewTasks(
+    userId: number,
+    taskIds?: number[],
+  ): Promise<{ success: boolean; affected: number }> {
+    const qb = this.notificationRepository
+      .createQueryBuilder()
+      .update(Notification)
+      .set({ isRead: true, readAt: new Date() })
+      .where('userId = :userId AND type = :type AND isRead = false', {
+        userId,
+        type: NotificationType.TASK_ASSIGNED,
+      });
+
+    if (taskIds && taskIds.length > 0) {
+      qb.andWhere('referenceId IN (:...taskIds)', { taskIds });
+    }
+
+    const res = await qb.execute();
+    return { success: true, affected: res.affected || 0 };
   }
 }

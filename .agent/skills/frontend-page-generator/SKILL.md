@@ -58,7 +58,7 @@ code/frontend/src/
    * **Ô nhập liệu**: Không chèn icon `prefix` trang trí (`UserOutlined`, `MailOutlined`, `LockOutlined`...) trong input Họ tên, SĐT, Email, Password.
    * **Thẻ & Tiêu đề**: `<Card title="Tiêu đề chuẩn">`. Tiêu đề là văn bản thuần túy, không chèn icon màu sắc sặc sỡ.
    * **Dọn nút thừa**: Không tạo nút "Làm mới", không tạo nút "Khôi phục ban đầu", không tạo nút "Quay lại hồ sơ".
-   * **Avatar**: Sử dụng component `UserAvatar` để đồng bộ URL avatar cục bộ `/uploads/...`.
+   * **Avatar & Danh tính**: Sử dụng component `UserAvatar` để đồng bộ URL avatar cục bộ `/uploads/...`. `<UserAvatar>` đã tự động render cả icon và họ tên (`showName=true`). Tuyệt đối KHÔNG render thêm thẻ `<Text>{name}</Text>` song song với `UserAvatar` (tránh lỗi chữ rớt dòng từng ký tự theo chiều dọc). Nếu tự custom layout text thì phải đặt `showName={false}`. Cột danh tính trong Table phải có `width: 200-240px`.
 
 ### Bước 3: Xây Dựng Màn Hình Chính (Page)
 1. Đặt trong `src/pages/<feature>/<feature>-page.tsx`.
@@ -87,6 +87,7 @@ code/frontend/src/
 - [ ] Không có các nút thừa ("Làm mới", "Khôi phục ban đầu", "Quay lại hồ sơ").
 - [ ] Không hiển thị ID thô (`#id`, mã task). Cột thời hạn task chỉ hiện `dueDate`.
 - [ ] Hiển thị avatar qua `UserAvatar` để tự động map đường dẫn ảnh cục bộ.
+- [ ] Không bọc trùng lặp thẻ Text tên người dùng cạnh `<UserAvatar />` (đã đặt `showName={false}` nếu custom layout ngoài; trong Table column dùng trực tiếp `<UserAvatar fullName={...} subtitle={...} />`; không để lỗi chữ rớt dòng theo chiều dọc).
 - [ ] Xử lý đầy đủ 3 trạng thái: Loading, Empty Data, Error.
 - [ ] Không import ngược từ `features/` vào `base/`.
 - [ ] Đã cập nhật [docs/codegraph.md](file:///d:/project-htqlcv/docs/codegraph.md) sau khi thêm Page/Component.

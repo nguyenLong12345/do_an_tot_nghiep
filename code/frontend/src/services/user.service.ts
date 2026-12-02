@@ -4,6 +4,7 @@ import type {
   User,
   CreateUserPayload,
   UpdateUserPayload,
+  UpdateProfilePayload,
   QueryUserParams,
   UserStatus,
 } from '../types/auth';
@@ -63,11 +64,9 @@ export const userService = {
     return response.data;
   },
 
-  async updateProfile(payload: {
-    fullName?: string;
-    phone?: string;
-    avatarUrl?: string;
-  }): Promise<ApiResponse<User>> {
+  async updateProfile(
+    payload: UpdateProfilePayload,
+  ): Promise<ApiResponse<User>> {
     const response = await apiClient.patch<ApiResponse<User>>(
       '/users/profile',
       payload,

@@ -1,9 +1,8 @@
 import {
   Injectable,
   NotFoundException,
-  ConflictException,
   ForbiddenException,
-  Logger,
+  BadRequestException,
   OnApplicationBootstrap,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -16,12 +15,19 @@ import { UpdateProjectDto } from './dto/update-project.dto';
 import { QueryProjectDto } from './dto/query-project.dto';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import {
+  ActivityAction,
+  ActivityEntityType,
+  NotificationType,
   ProjectMemberRole,
   ProjectStatus,
+  ReferenceType,
   SYSTEM_CONSTANTS,
   UserRole,
   UserStatus,
 } from '../../common/constants/system.constant';
+import { NotificationsService } from '../notifications/notifications.service';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
+import { compareDateStrings } from '../../common/utils/date.util';
 
 export interface PaginatedResult<T> {
   data: T[];
@@ -35,8 +41,6 @@ export interface PaginatedResult<T> {
 
 @Injectable()
 export class ProjectsService implements OnApplicationBootstrap {
-  private readonly logger = new Logger(ProjectsService.name);
-
   constructor(
     @InjectRepository(Project)
     private readonly projectRepository: Repository<Project>,
@@ -45,6 +49,8 @@ export class ProjectsService implements OnApplicationBootstrap {
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
     private readonly dataSource: DataSource,
+    private readonly notificationsService: NotificationsService,
+    private readonly activityLogsService: ActivityLogsService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -54,7 +60,6 @@ export class ProjectsService implements OnApplicationBootstrap {
   private async seedInitialProjects(): Promise<void> {
     const count = await this.projectRepository.count();
     if (count === 0) {
-      this.logger.log('Cơ sở dữ liệu dự án trống. Đang khởi tạo dữ liệu dự án mẫu...');
       const pmUser = await this.userRepository.findOne({ where: { role: UserRole.PM } });
       const memberUser = await this.userRepository.findOne({ where: { role: UserRole.MEMBER } });
 
@@ -62,7 +67,6 @@ export class ProjectsService implements OnApplicationBootstrap {
         await this.dataSource.transaction(async (manager) => {
           const project1 = manager.create(Project, {
             name: 'Hệ thống Quản lý Nguồn lực Doanh nghiệp (ERP)',
-            code: 'PRJ-ERP-2026',
             description:
               'Phát triển phân hệ quản lý kho bãi, nhân sự và chuỗi cung ứng đồng bộ đa nền tảng.',
             status: ProjectStatus.IN_PROGRESS,
@@ -88,7 +92,6 @@ export class ProjectsService implements OnApplicationBootstrap {
 
           const project2 = manager.create(Project, {
             name: 'Nền tảng Chăm sóc Khách hàng Tự động (CRM)',
-            code: 'PRJ-CRM-2026',
             description:
               'Xây dựng hệ thống tự động hóa marketing, ticket hỗ trợ kỹ thuật và phân tích kênh bán.',
             status: ProjectStatus.PLANNING,
@@ -104,7 +107,6 @@ export class ProjectsService implements OnApplicationBootstrap {
             roleInProject: ProjectMemberRole.LEAD,
           });
         });
-        this.logger.log('Khởi tạo thành công 2 dự án mẫu ban đầu.');
       }
     }
   }
@@ -113,21 +115,21 @@ export class ProjectsService implements OnApplicationBootstrap {
     createProjectDto: CreateProjectDto,
     currentUser: AuthenticatedUser,
   ): Promise<Project> {
-    const existingProject = await this.projectRepository.findOne({
-      where: { code: createProjectDto.code.trim().toUpperCase() },
-    });
-
-    if (existingProject) {
-      throw new ConflictException(
-        `Mã dự án "${createProjectDto.code}" đã tồn tại trên hệ thống`,
-      );
-    }
-
     let managerId = currentUser.id;
     if (currentUser.role === UserRole.ADMIN && createProjectDto.managerId) {
       managerId = createProjectDto.managerId;
     } else if (currentUser.role === UserRole.PM) {
       managerId = currentUser.id;
+    }
+
+    if (
+      createProjectDto.startDate &&
+      createProjectDto.dueDate &&
+      compareDateStrings(createProjectDto.startDate, createProjectDto.dueDate) > 0
+    ) {
+      throw new BadRequestException(
+        'Ngày bắt đầu không được lớn hơn hạn hoàn thành dự án',
+      );
     }
 
     const managerUser = await this.userRepository.findOne({
@@ -141,7 +143,6 @@ export class ProjectsService implements OnApplicationBootstrap {
     const savedProjectId = await this.dataSource.transaction(async (manager) => {
       const project = manager.create(Project, {
         name: createProjectDto.name.trim(),
-        code: createProjectDto.code.trim().toUpperCase(),
         description: createProjectDto.description?.trim(),
         status: createProjectDto.status || ProjectStatus.PLANNING,
         startDate: createProjectDto.startDate,
@@ -164,6 +165,44 @@ export class ProjectsService implements OnApplicationBootstrap {
       return savedProject.id;
     });
 
+    // Ghi vết audit log
+    await this.activityLogsService.log({
+      userId: currentUser.id,
+      projectId: savedProjectId,
+      action: ActivityAction.CREATE,
+      entityType: ActivityEntityType.PROJECT,
+      entityId: savedProjectId,
+      details: `Khởi tạo dự án "${createProjectDto.name}"`,
+    });
+
+    // Thông báo cho các quản trị viên hệ thống (Admin) khi có dự án mới
+    const activeAdmins = await this.userRepository.find({
+      where: { role: UserRole.ADMIN, status: UserStatus.ACTIVE },
+      select: { id: true },
+    });
+    for (const admin of activeAdmins) {
+      if (admin.id === currentUser.id && currentUser.role === UserRole.ADMIN) {
+        // Thông báo xác nhận cho chính Admin khởi tạo dự án
+        await this.notificationsService.create({
+          userId: admin.id,
+          title: 'Khởi tạo dự án thành công',
+          content: `Bạn đã khởi tạo thành công dự án "${createProjectDto.name}"`,
+          type: NotificationType.PROJECT_UPDATED,
+          referenceType: ReferenceType.PROJECT,
+          referenceId: savedProjectId,
+        });
+      } else if (admin.id !== currentUser.id) {
+        await this.notificationsService.create({
+          userId: admin.id,
+          title: 'Dự án mới được khởi tạo',
+          content: `${currentUser.fullName} vừa khởi tạo dự án mới "${createProjectDto.name}"`,
+          type: NotificationType.PROJECT_UPDATED,
+          referenceType: ReferenceType.PROJECT,
+          referenceId: savedProjectId,
+        });
+      }
+    }
+
     return this.findOne(savedProjectId, currentUser);
   }
 
@@ -178,7 +217,8 @@ export class ProjectsService implements OnApplicationBootstrap {
     const queryBuilder = this.projectRepository
       .createQueryBuilder('project')
       .leftJoinAndSelect('project.manager', 'manager')
-      .leftJoinAndSelect('project.members', 'members');
+      .leftJoinAndSelect('project.members', 'members')
+      .leftJoinAndSelect('members.user', 'memberUser');
 
     // Phân quyền dữ liệu theo vai trò
     if (currentUser.role === UserRole.ADMIN) {
@@ -202,13 +242,10 @@ export class ProjectsService implements OnApplicationBootstrap {
       queryBuilder.andWhere('project.status = :status', { status: query.status });
     }
 
-    // Tìm kiếm theo tên hoặc mã dự án
+    // Tìm kiếm theo tên dự án
     if (query.search && query.search.trim()) {
       const searchKeyword = `%${query.search.trim()}%`;
-      queryBuilder.andWhere(
-        '(project.name LIKE :searchKeyword OR project.code LIKE :searchKeyword)',
-        { searchKeyword },
-      );
+      queryBuilder.andWhere('project.name LIKE :searchKeyword', { searchKeyword });
     }
 
     queryBuilder.orderBy('project.createdAt', 'DESC');
@@ -277,20 +314,23 @@ export class ProjectsService implements OnApplicationBootstrap {
       );
     }
 
-    // Kiểm tra trùng mã code nếu đổi code
+    const nextStartDate =
+      updateProjectDto.startDate !== undefined
+        ? updateProjectDto.startDate
+        : project.startDate;
+    const nextDueDate =
+      updateProjectDto.dueDate !== undefined
+        ? updateProjectDto.dueDate
+        : project.dueDate;
+
     if (
-      updateProjectDto.code &&
-      updateProjectDto.code.trim().toUpperCase() !== project.code
+      nextStartDate &&
+      nextDueDate &&
+      compareDateStrings(nextStartDate, nextDueDate) > 0
     ) {
-      const existingCode = await this.projectRepository.findOne({
-        where: { code: updateProjectDto.code.trim().toUpperCase() },
-      });
-      if (existingCode) {
-        throw new ConflictException(
-          `Mã dự án "${updateProjectDto.code}" đã được sử dụng`,
-        );
-      }
-      project.code = updateProjectDto.code.trim().toUpperCase();
+      throw new BadRequestException(
+        'Ngày bắt đầu không được lớn hơn hạn hoàn thành dự án',
+      );
     }
 
     if (updateProjectDto.name) {
@@ -341,6 +381,52 @@ export class ProjectsService implements OnApplicationBootstrap {
     }
 
     await this.projectRepository.save(project);
+
+    // Gửi thông báo cập nhật dự án cho toàn bộ thành viên trong dự án
+    const members = await this.memberRepository.find({
+      where: { projectId: id },
+    });
+    for (const member of members) {
+      if (member.userId !== currentUser.id) {
+        await this.notificationsService.create({
+          userId: member.userId,
+          title: 'Cập nhật thông tin dự án',
+          content: `Thông tin dự án "${project.name}" vừa được cập nhật`,
+          type: NotificationType.PROJECT_UPDATED,
+          referenceType: ReferenceType.PROJECT,
+          referenceId: project.id,
+        });
+      }
+    }
+
+    // Thông báo cập nhật dự án cho các Quản trị viên hệ thống (Admin)
+    const activeAdmins = await this.userRepository.find({
+      where: { role: UserRole.ADMIN, status: UserStatus.ACTIVE },
+      select: { id: true },
+    });
+    for (const admin of activeAdmins) {
+      if (admin.id !== currentUser.id) {
+        await this.notificationsService.create({
+          userId: admin.id,
+          title: 'Cập nhật thông tin dự án',
+          content: `Dự án "${project.name}" vừa được cập nhật bởi ${currentUser.fullName}`,
+          type: NotificationType.PROJECT_UPDATED,
+          referenceType: ReferenceType.PROJECT,
+          referenceId: project.id,
+        });
+      }
+    }
+
+    // Ghi vết audit log
+    await this.activityLogsService.log({
+      userId: currentUser.id,
+      projectId: project.id,
+      action: ActivityAction.UPDATE,
+      entityType: ActivityEntityType.PROJECT,
+      entityId: project.id,
+      details: `Cập nhật thông tin dự án "${project.name}"`,
+    });
+
     return this.findOne(id, currentUser);
   }
 
@@ -354,6 +440,16 @@ export class ProjectsService implements OnApplicationBootstrap {
     if (currentUser.role !== UserRole.ADMIN) {
       throw new ForbiddenException('Chỉ Quản trị viên hệ thống mới có quyền xóa dự án');
     }
+
+    // Ghi vết audit log trước khi xóa
+    await this.activityLogsService.log({
+      userId: currentUser.id,
+      projectId: project.id,
+      action: ActivityAction.DELETE,
+      entityType: ActivityEntityType.PROJECT,
+      entityId: project.id,
+      details: `Xóa dự án "${project.name}" khỏi hệ thống`,
+    });
 
     await this.projectRepository.remove(project);
   }

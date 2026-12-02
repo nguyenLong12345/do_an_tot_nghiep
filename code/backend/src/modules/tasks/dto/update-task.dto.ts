@@ -79,17 +79,19 @@ export class UpdateTaskDto {
 
   @ApiPropertyOptional({
     example: '2026-10-10',
-    description: 'Ngày bắt đầu công việc (YYYY-MM-DD)',
+    description: 'Ngày bắt đầu công việc (YYYY-MM-DD hoặc null để xóa)',
+    nullable: true,
   })
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Ngày bắt đầu phải theo định dạng YYYY-MM-DD' })
-  startDate?: string;
+  startDate?: string | null;
 
   @ApiPropertyOptional({
     example: '2026-10-15',
-    description: 'Hạn hoàn thành công việc (YYYY-MM-DD)',
+    description: 'Hạn hoàn thành công việc (YYYY-MM-DD hoặc null để xóa)',
+    nullable: true,
   })
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Hạn chót phải theo định dạng YYYY-MM-DD' })
-  dueDate?: string;
+  dueDate?: string | null;
 }

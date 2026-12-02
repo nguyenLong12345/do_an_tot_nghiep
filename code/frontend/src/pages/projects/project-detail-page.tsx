@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Card,
   Tabs,
@@ -40,6 +40,7 @@ import {
   EyeOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { useTranslation } from 'react-i18next';
 import { projectService } from '../../services/project.service';
 import { taskService } from '../../services/task.service';
 import { extensionService } from '../../services/extension.service';
@@ -67,6 +68,7 @@ import { UserAvatar } from '../../components/common/user-avatar';
 import { ProjectStatusTag } from '../../components/features/projects/project-status-tag';
 import { ProjectFormModal } from '../../components/features/projects/project-form-modal';
 import { AddMemberModal } from '../../components/features/projects/add-member-modal';
+import { MemberDetailModal } from '../../components/features/projects/member-detail-modal';
 import { KanbanBoard } from '../../components/features/tasks/kanban-board';
 import { TaskListTable } from '../../components/features/tasks/task-list-table';
 import { TaskFormModal } from '../../components/features/tasks/task-form-modal';
@@ -74,12 +76,21 @@ import { TaskDetailModal } from '../../components/features/tasks/task-detail-mod
 import { ProjectDocumentsTab } from '../../components/features/documents/project-documents-tab';
 import { ProjectRoadmapTab } from '../../components/features/roadmap/project-roadmap-tab';
 import { ProjectActivityTab } from '../../components/features/activity-logs/project-activity-tab';
+import { ProgressRemarkStrip } from '../../components/common/progress-remark-strip';
+import {
+  evaluateProjectTasksProgress,
+  evaluateKanbanFlow,
+} from '../../utils/progress-evaluation.helper';
 
 const { Title, Text, Paragraph } = Typography;
 
 export const ProjectDetailPage: React.FC = () => {
+  const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const currentTab = searchParams.get('tab') || 'overview';
+  const urlTaskId = searchParams.get('taskId');
   const { user, role } = useAuth();
 
   const [project, setProject] = useState<Project | null>(null);
@@ -104,6 +115,8 @@ export const ProjectDetailPage: React.FC = () => {
   // Project modals
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isAddMemberModalOpen, setIsAddMemberModalOpen] = useState(false);
+  const [viewingMember, setViewingMember] = useState<ProjectMember | null>(null);
+  const [isMemberDetailModalOpen, setIsMemberDetailModalOpen] = useState(false);
 
   // Task modals
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
@@ -136,12 +149,12 @@ export const ProjectDetailPage: React.FC = () => {
       }
     } catch (err: any) {
       setError(
-        err.response?.data?.message || 'Không thể tải thông tin chi tiết dự án',
+        err.response?.data?.message || t('projects.detail.not_found_desc'),
       );
     } finally {
       setLoading(false);
     }
-  }, [projectId]);
+  }, [projectId, t]);
 
   const fetchMembers = useCallback(async () => {
     if (!projectId) return;
@@ -151,12 +164,12 @@ export const ProjectDetailPage: React.FC = () => {
       setMembers(res.data);
     } catch (err: any) {
       message.error(
-        err.response?.data?.message || 'Không thể tải danh sách thành viên',
+        err.response?.data?.message || t('common.error_occurred'),
       );
     } finally {
       setMembersLoading(false);
     }
-  }, [projectId]);
+  }, [projectId, t]);
 
   const fetchTasks = useCallback(async () => {
     if (!projectId) return;
@@ -166,12 +179,12 @@ export const ProjectDetailPage: React.FC = () => {
       setTasks(res.data);
     } catch (err: any) {
       message.error(
-        err.response?.data?.message || 'Không thể tải danh sách công việc',
+        err.response?.data?.message || t('common.error_occurred'),
       );
     } finally {
       setTasksLoading(false);
     }
-  }, [projectId]);
+  }, [projectId, t]);
 
   const fetchExtensions = useCallback(async () => {
     if (!projectId) return;
@@ -181,8 +194,8 @@ export const ProjectDetailPage: React.FC = () => {
         status: extensionStatusFilter,
       });
       setExtensions(res.data);
-    } catch (err: any) {
-      console.error('Không thể tải danh sách gia hạn:', err);
+    } catch {
+      // Bỏ qua lỗi ngầm khi tải danh sách gia hạn
     } finally {
       setExtensionsLoading(false);
     }
@@ -194,6 +207,30 @@ export const ProjectDetailPage: React.FC = () => {
     fetchExtensions();
   }, [fetchProjectDetail, fetchTasks, fetchExtensions]);
 
+  // Tự động mở chi tiết công việc nếu có param taskId trên URL (ví dụ từ thông báo)
+  useEffect(() => {
+    if (urlTaskId) {
+      const targetId = Number(urlTaskId);
+      const found = tasks.find((t) => t.id === targetId);
+      if (found) {
+        setViewingTask(found);
+        setIsDetailModalOpen(true);
+      } else {
+        taskService
+          .getTask(targetId)
+          .then((res) => {
+            if (res.data) {
+              setViewingTask(res.data);
+              setIsDetailModalOpen(true);
+            }
+          })
+          .catch(() => {
+            // Task có thể đã bị xóa hoặc không có quyền xem
+          });
+      }
+    }
+  }, [urlTaskId, tasks]);
+
   // Lắng nghe sự kiện realtime của dự án qua Socket.IO
   useEffect(() => {
     if (!projectId) return;
@@ -202,7 +239,7 @@ export const ProjectDetailPage: React.FC = () => {
 
     const handleDeadlineRequested = () => {
       fetchExtensions();
-      message.info('Có yêu cầu gia hạn deadline mới trong dự án');
+      message.info(t('extensions.deadline_requested_notice', { defaultValue: 'Có yêu cầu gia hạn deadline mới trong dự án' }));
     };
 
     const handleDeadlineResponded = () => {
@@ -218,17 +255,17 @@ export const ProjectDetailPage: React.FC = () => {
       socket.off('deadline:requested', handleDeadlineRequested);
       socket.off('deadline:responded', handleDeadlineResponded);
     };
-  }, [projectId, socket, fetchExtensions, fetchTasks]);
+  }, [projectId, socket, fetchExtensions, fetchTasks, t]);
 
   const handleRemoveMember = async (targetUserId: number) => {
     try {
       await projectService.removeProjectMember(projectId, targetUserId);
-      message.success('Đã gỡ thành viên khỏi dự án');
+      message.success(t('projects.detail.remove_member_success'));
       fetchMembers();
       fetchProjectDetail();
     } catch (err: any) {
       message.error(
-        err.response?.data?.message || 'Không thể xóa thành viên khỏi dự án',
+        err.response?.data?.message || t('common.error_occurred'),
       );
     }
   };
@@ -253,12 +290,12 @@ export const ProjectDetailPage: React.FC = () => {
 
     try {
       await taskService.updateTaskStatus(taskId, newStatus);
-      message.success('Cập nhật trạng thái công việc thành công');
+      message.success(t('tasks.detail.update_status_success', { defaultValue: 'Cập nhật trạng thái công việc thành công' }));
     } catch (err: any) {
       // Rollback nếu có lỗi
       setTasks(prevTasks);
       message.error(
-        err.response?.data?.message || 'Không thể cập nhật trạng thái công việc',
+        err.response?.data?.message || t('common.error_occurred'),
       );
     }
   };
@@ -266,15 +303,20 @@ export const ProjectDetailPage: React.FC = () => {
   const handleDeleteTask = async (taskId: number) => {
     try {
       await taskService.deleteTask(taskId);
-      message.success('Đã xóa công việc thành công');
+      message.success(t('tasks.detail.delete_success', { defaultValue: 'Đã xóa công việc thành công' }));
       if (viewingTask?.id === taskId) {
         setIsDetailModalOpen(false);
         setViewingTask(null);
+        if (searchParams.has('taskId')) {
+          const nextParams = new URLSearchParams(searchParams);
+          nextParams.delete('taskId');
+          setSearchParams(nextParams, { replace: true });
+        }
       }
       fetchTasks();
     } catch (err: any) {
       message.error(
-        err.response?.data?.message || 'Không thể xóa công việc này',
+        err.response?.data?.message || t('common.error_occurred'),
       );
     }
   };
@@ -356,6 +398,15 @@ export const ProjectDetailPage: React.FC = () => {
     });
   }, [tasks, tableSearch, tableStatus, tablePriority, tableAssigneeId]);
 
+  // Đánh giá và sinh nhận xét tiến độ thông minh cho các Tab
+  const tasksProgressRemark = useMemo(() => {
+    return evaluateProjectTasksProgress(tasks);
+  }, [tasks]);
+
+  const kanbanFlowRemark = useMemo(() => {
+    return evaluateKanbanFlow(tasks);
+  }, [tasks]);
+
   if (loading) {
     return (
       <Card
@@ -375,11 +426,11 @@ export const ProjectDetailPage: React.FC = () => {
       >
         <Result
           status="404"
-          title="Không Tìm Thấy Dự Án"
-          subTitle={error || 'Dự án này không tồn tại hoặc bạn không có quyền truy cập.'}
+          title={t('projects.detail.not_found_title')}
+          subTitle={error || t('projects.detail.not_found_desc')}
           extra={
             <Button type="primary" onClick={() => navigate('/projects')}>
-              Quay lại danh sách dự án
+              {t('projects.detail.back_to_list')}
             </Button>
           }
         />
@@ -389,8 +440,9 @@ export const ProjectDetailPage: React.FC = () => {
 
   const memberColumns: ColumnsType<ProjectMember> = [
     {
-      title: 'Thành Viên',
+      title: t('projects.members_tab.col_name'),
       key: 'user',
+      width: 240,
       render: (_, record: ProjectMember) =>
         record.user ? (
           <UserAvatar
@@ -400,22 +452,22 @@ export const ProjectDetailPage: React.FC = () => {
             role={record.user.role}
           />
         ) : (
-          <Text>ID #{record.userId}</Text>
+          <Text>{t('projects.members_tab.unknown_member')}</Text>
         ),
     },
     {
-      title: 'Vai Trò Trong Dự Án',
+      title: t('projects.members_tab.col_role'),
       dataIndex: 'roleInProject',
       key: 'roleInProject',
       width: 220,
       render: (roleInProj: ProjectMemberRole, record: ProjectMember) => {
-        const isLead = roleInProj === ProjectMemberRole.LEAD;
+        const isLeadUser = roleInProj === ProjectMemberRole.LEAD;
         const isMainPM = project.managerId === record.userId;
 
         return (
           <Space direction="horizontal" size={6}>
             <Tag
-              color={isLead ? 'gold' : 'blue'}
+              color={isLeadUser ? 'gold' : 'blue'}
               style={{
                 borderRadius: 12,
                 padding: '2px 10px',
@@ -423,11 +475,13 @@ export const ProjectDetailPage: React.FC = () => {
                 fontSize: 12,
               }}
             >
-              {isLead ? 'Trưởng Nhóm (LEAD)' : 'Thành Viên (MEMBER)'}
+              {isLeadUser
+                ? t('projects.detail.lead_role')
+                : t('projects.detail.member_role')}
             </Tag>
             {isMainPM && (
               <Tag color="cyan" style={{ borderRadius: 12, fontSize: 11 }}>
-                Quản lý chính
+                {t('projects.detail.main_pm')}
               </Tag>
             )}
           </Space>
@@ -435,7 +489,7 @@ export const ProjectDetailPage: React.FC = () => {
       },
     },
     {
-      title: 'Vai Trò Hệ Thống',
+      title: t('projects.members_tab.col_system_role'),
       key: 'systemRole',
       width: 160,
       render: (_, record: ProjectMember) => (
@@ -454,43 +508,57 @@ export const ProjectDetailPage: React.FC = () => {
       ),
     },
     {
-      title: 'Ngày Tham Gia',
+      title: t('projects.members_tab.col_joined_at'),
       dataIndex: 'joinedAt',
       key: 'joinedAt',
       width: 150,
       render: (joinedAt: string) =>
-        joinedAt ? new Date(joinedAt).toLocaleDateString('vi-VN') : '---',
+        joinedAt ? dayjs(joinedAt).format('DD/MM/YYYY') : '---',
     },
     {
-      title: 'Thao Tác',
+      title: t('projects.members_tab.col_actions'),
       key: 'actions',
       width: 110,
       align: 'right',
       render: (_, record: ProjectMember) => {
         const isMainPM = project.managerId === record.userId;
 
-        if (!isManagerOrAdmin || isMainPM) {
-          return null;
-        }
-
         return (
-          <Tooltip title="Gỡ thành viên khỏi dự án">
-            <Popconfirm
-              title="Xác nhận gỡ thành viên"
-              description={`Bạn có chắc muốn gỡ ${record.user?.fullName || 'thành viên'} khỏi dự án này?`}
-              onConfirm={() => handleRemoveMember(record.userId)}
-              okText="Gỡ"
-              cancelText="Hủy"
-              okButtonProps={{ danger: true }}
-            >
+          <Space size={4}>
+            <Tooltip title={t('projects.members_tab.view_member_tooltip')}>
               <Button
                 type="text"
-                danger
                 size="small"
-                icon={<DeleteOutlined />}
+                icon={<EyeOutlined />}
+                onClick={() => {
+                  setViewingMember(record);
+                  setIsMemberDetailModalOpen(true);
+                }}
               />
-            </Popconfirm>
-          </Tooltip>
+            </Tooltip>
+
+            {isManagerOrAdmin && !isMainPM && (
+              <Tooltip title={t('projects.detail.remove_member_tooltip')}>
+                <Popconfirm
+                  title={t('projects.detail.remove_member_title')}
+                  description={t('projects.detail.remove_member_confirm', {
+                    name: record.user?.fullName || 'thành viên',
+                  })}
+                  onConfirm={() => handleRemoveMember(record.userId)}
+                  okText={t('common.confirm')}
+                  cancelText={t('common.cancel')}
+                  okButtonProps={{ danger: true }}
+                >
+                  <Button
+                    type="text"
+                    danger
+                    size="small"
+                    icon={<DeleteOutlined />}
+                  />
+                </Popconfirm>
+              </Tooltip>
+            )}
+          </Space>
         );
       },
     },
@@ -500,11 +568,11 @@ export const ProjectDetailPage: React.FC = () => {
     <div>
       <PageHeader
         title={project.name}
-        description={`Mã dự án: ${project.code}`}
+        description={project.description || t('projects.description')}
         breadcrumbs={[
-          { title: 'Trang chủ', href: '/dashboard' },
-          { title: 'Quản lý dự án', href: '/projects' },
-          { title: project.code },
+          { title: t('nav.dashboard'), href: '/dashboard' },
+          { title: t('nav.projects'), href: '/projects' },
+          { title: project.name },
         ]}
         extra={
           <Space>
@@ -512,7 +580,7 @@ export const ProjectDetailPage: React.FC = () => {
               icon={<ArrowLeftOutlined />}
               onClick={() => navigate('/projects')}
             >
-              Quay lại
+              {t('projects.detail.back_to_list')}
             </Button>
             {isManagerOrAdmin && (
               <Button
@@ -520,7 +588,7 @@ export const ProjectDetailPage: React.FC = () => {
                 icon={<EditOutlined />}
                 onClick={() => setIsEditModalOpen(true)}
               >
-                Chỉnh Sửa Dự Án
+                {t('projects.detail.edit_project')}
               </Button>
             )}
           </Space>
@@ -542,19 +610,6 @@ export const ProjectDetailPage: React.FC = () => {
           <Col xs={24} md={14}>
             <Space direction="vertical" size={8} style={{ width: '100%' }}>
               <Space wrap size={10} align="center">
-                <Tag
-                  style={{
-                    fontFamily: 'monospace',
-                    fontWeight: 700,
-                    fontSize: 13,
-                    padding: '2px 10px',
-                    backgroundColor: '#f1f5f9',
-                    borderColor: '#cbd5e1',
-                    color: '#1e293b',
-                  }}
-                >
-                  {project.code}
-                </Tag>
                 <ProjectStatusTag status={project.status} />
               </Space>
 
@@ -566,7 +621,7 @@ export const ProjectDetailPage: React.FC = () => {
                   lineHeight: 1.6,
                 }}
               >
-                {project.description || 'Chưa có mô tả chi tiết cho dự án này.'}
+                {project.description || t('projects.overview_tab.no_description')}
               </Paragraph>
             </Space>
           </Col>
@@ -583,7 +638,7 @@ export const ProjectDetailPage: React.FC = () => {
               <Row gutter={[16, 12]}>
                 <Col span={12}>
                   <Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
-                    Quản Lý Phụ Trách (PM)
+                    {t('projects.form.pm_label')}
                   </Text>
                   <div style={{ marginTop: 4 }}>
                     {project.manager ? (
@@ -595,14 +650,14 @@ export const ProjectDetailPage: React.FC = () => {
                         size="small"
                       />
                     ) : (
-                      <Text strong>Chưa chỉ định</Text>
+                      <Text strong>{t('projects.detail.not_assigned')}</Text>
                     )}
                   </div>
                 </Col>
 
                 <Col span={12}>
                   <Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
-                    Thời Hạn Dự Án
+                    {t('projects.detail.project_period')}
                   </Text>
                   <div
                     style={{
@@ -617,11 +672,11 @@ export const ProjectDetailPage: React.FC = () => {
                     />
                     <span>
                       {project.startDate
-                        ? new Date(project.startDate).toLocaleDateString('vi-VN')
+                        ? dayjs(project.startDate).format('DD/MM/YYYY')
                         : '---'}
                       {' → '}
                       {project.dueDate
-                        ? new Date(project.dueDate).toLocaleDateString('vi-VN')
+                        ? dayjs(project.dueDate).format('DD/MM/YYYY')
                         : '---'}
                     </span>
                   </div>
@@ -643,58 +698,60 @@ export const ProjectDetailPage: React.FC = () => {
         styles={{ body: { padding: '8px 20px 20px 20px' } }}
       >
         <Tabs
-          defaultActiveKey="overview"
+          activeKey={currentTab}
+          onChange={(tabKey) => setSearchParams({ tab: tabKey })}
           items={[
             {
               key: 'overview',
               label: (
                 <Space size={6}>
                   <InfoCircleOutlined />
-                  <span>Tổng Quan</span>
+                  <span>{t('projects.tabs.overview')}</span>
                 </Space>
               ),
               children: (
                 <div style={{ marginTop: 12 }}>
+                  <ProgressRemarkStrip
+                    type={tasksProgressRemark.type}
+                    title={tasksProgressRemark.title}
+                    message={tasksProgressRemark.message}
+                    style={{ marginBottom: 16 }}
+                  />
                   <Descriptions
                     bordered
                     column={{ xs: 1, sm: 2, md: 3 }}
                     size="middle"
                   >
-                    <Descriptions.Item label="Mã Định Danh">
-                      <Tag style={{ fontFamily: 'monospace', fontWeight: 600 }}>
-                        {project.code}
-                      </Tag>
-                    </Descriptions.Item>
-                    <Descriptions.Item label="Tên Dự Án">
+                    <Descriptions.Item label={t('projects.form.name_label')}>
                       <Text strong>{project.name}</Text>
                     </Descriptions.Item>
-                    <Descriptions.Item label="Trạng Thái">
+                    <Descriptions.Item label={t('projects.form.status_label')}>
                       <ProjectStatusTag status={project.status} />
                     </Descriptions.Item>
-                    <Descriptions.Item label="Ngày Bắt Đầu">
+                    <Descriptions.Item label={t('projects.form.start_date')}>
                       {project.startDate
-                        ? new Date(project.startDate).toLocaleDateString('vi-VN')
-                        : 'Chưa đặt'}
+                        ? dayjs(project.startDate).format('DD/MM/YYYY')
+                        : t('projects.detail.not_set')}
                     </Descriptions.Item>
-                    <Descriptions.Item label="Hạn Hoàn Thành">
+                    <Descriptions.Item label={t('projects.form.end_date')}>
                       {project.dueDate
-                        ? new Date(project.dueDate).toLocaleDateString('vi-VN')
-                        : 'Chưa đặt'}
+                        ? dayjs(project.dueDate).format('DD/MM/YYYY')
+                        : t('projects.detail.not_set')}
                     </Descriptions.Item>
-                    <Descriptions.Item label="Tổng Số Thành Viên">
-                      <Text strong>{members.length} người</Text>
+                    <Descriptions.Item label={t('projects.cards.members_count', { count: members.length })}>
+                      <Text strong>{t('projects.detail.total_members_count', { count: members.length })}</Text>
                     </Descriptions.Item>
-                    <Descriptions.Item label="Tổng Số Công Việc">
-                      <Text strong>{tasks.length} công việc</Text>
+                    <Descriptions.Item label={t('projects.cards.tasks_count', { count: tasks.length })}>
+                      <Text strong>{t('projects.detail.total_tasks_count', { count: tasks.length })}</Text>
                     </Descriptions.Item>
-                    <Descriptions.Item label="Ngày Khởi Tạo">
-                      {new Date(project.createdAt).toLocaleString('vi-VN')}
+                    <Descriptions.Item label={t('projects.detail.created_at')}>
+                      {dayjs(project.createdAt).format('DD/MM/YYYY HH:mm')}
                     </Descriptions.Item>
-                    <Descriptions.Item label="Cập Nhật Lần Cuối">
-                      {new Date(project.updatedAt).toLocaleString('vi-VN')}
+                    <Descriptions.Item label={t('projects.detail.updated_at')}>
+                      {dayjs(project.updatedAt).format('DD/MM/YYYY HH:mm')}
                     </Descriptions.Item>
-                    <Descriptions.Item label="Mô Tả Dự Án" span={3}>
-                      {project.description || 'Không có mô tả chi tiết.'}
+                    <Descriptions.Item label={t('projects.overview_tab.description')} span={3}>
+                      {project.description || t('projects.overview_tab.no_description')}
                     </Descriptions.Item>
                   </Descriptions>
                 </div>
@@ -705,11 +762,17 @@ export const ProjectDetailPage: React.FC = () => {
               label: (
                 <Space size={6}>
                   <AppstoreOutlined />
-                  <span>Bảng Kanban ({tasks.length})</span>
+                  <span>{t('projects.tabs.kanban')} ({tasks.length})</span>
                 </Space>
               ),
               children: (
                 <div style={{ paddingTop: 8 }}>
+                  <ProgressRemarkStrip
+                    type={kanbanFlowRemark.type}
+                    title={kanbanFlowRemark.title}
+                    message={kanbanFlowRemark.message}
+                    style={{ marginBottom: 16 }}
+                  />
                   {/* Kanban Toolbar */}
                   <div
                     style={{
@@ -723,7 +786,7 @@ export const ProjectDetailPage: React.FC = () => {
                   >
                     <Space size={10} wrap>
                       <Input
-                        placeholder="Tìm kiếm công việc..."
+                        placeholder={t('tasks.search_placeholder')}
                         prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
                         allowClear
                         value={kanbanSearch}
@@ -732,20 +795,20 @@ export const ProjectDetailPage: React.FC = () => {
                       />
 
                       <Select
-                        placeholder="Lọc độ ưu tiên"
+                        placeholder={t('tasks.filter_priority')}
                         allowClear
                         value={kanbanPriority}
                         onChange={setKanbanPriority}
                         style={{ width: 150 }}
                       >
-                        <Select.Option value={TaskPriority.URGENT}>Khẩn cấp</Select.Option>
-                        <Select.Option value={TaskPriority.HIGH}>Cao</Select.Option>
-                        <Select.Option value={TaskPriority.MEDIUM}>Trung bình</Select.Option>
-                        <Select.Option value={TaskPriority.LOW}>Thấp</Select.Option>
+                        <Select.Option value={TaskPriority.URGENT}>{t('common.priority.urgent')}</Select.Option>
+                        <Select.Option value={TaskPriority.HIGH}>{t('common.priority.high')}</Select.Option>
+                        <Select.Option value={TaskPriority.MEDIUM}>{t('common.priority.medium')}</Select.Option>
+                        <Select.Option value={TaskPriority.LOW}>{t('common.priority.low')}</Select.Option>
                       </Select>
 
                       <Select
-                        placeholder="Lọc theo nhân sự"
+                        placeholder={t('tasks.filter_assignee')}
                         allowClear
                         value={kanbanAssigneeId}
                         onChange={setKanbanAssigneeId}
@@ -784,11 +847,17 @@ export const ProjectDetailPage: React.FC = () => {
               label: (
                 <Space size={6}>
                   <UnorderedListOutlined />
-                  <span>Danh Sách Công Việc</span>
+                  <span>{t('projects.tabs.tasks')}</span>
                 </Space>
               ),
               children: (
                 <div style={{ paddingTop: 8 }}>
+                  <ProgressRemarkStrip
+                    type={tasksProgressRemark.type}
+                    title={tasksProgressRemark.title}
+                    message={tasksProgressRemark.message}
+                    style={{ marginBottom: 16 }}
+                  />
                   {/* Task List Toolbar */}
                   <div
                     style={{
@@ -802,7 +871,7 @@ export const ProjectDetailPage: React.FC = () => {
                   >
                     <Space size={10} wrap>
                       <Input
-                        placeholder="Tìm kiếm công việc..."
+                        placeholder={t('tasks.search_placeholder')}
                         prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
                         allowClear
                         value={tableSearch}
@@ -811,32 +880,32 @@ export const ProjectDetailPage: React.FC = () => {
                       />
 
                       <Select
-                        placeholder="Lọc trạng thái"
+                        placeholder={t('tasks.filter_status')}
                         allowClear
                         value={tableStatus}
                         onChange={setTableStatus}
                         style={{ width: 140 }}
                       >
-                        <Select.Option value={TaskStatus.TODO}>Cần làm</Select.Option>
-                        <Select.Option value={TaskStatus.IN_PROGRESS}>Đang làm</Select.Option>
-                        <Select.Option value={TaskStatus.DONE}>Hoàn thành</Select.Option>
+                        <Select.Option value={TaskStatus.TODO}>{t('common.status.todo')}</Select.Option>
+                        <Select.Option value={TaskStatus.IN_PROGRESS}>{t('common.status.in_progress')}</Select.Option>
+                        <Select.Option value={TaskStatus.DONE}>{t('common.status.done')}</Select.Option>
                       </Select>
 
                       <Select
-                        placeholder="Lọc độ ưu tiên"
+                        placeholder={t('tasks.filter_priority')}
                         allowClear
                         value={tablePriority}
                         onChange={setTablePriority}
                         style={{ width: 140 }}
                       >
-                        <Select.Option value={TaskPriority.URGENT}>Khẩn cấp</Select.Option>
-                        <Select.Option value={TaskPriority.HIGH}>Cao</Select.Option>
-                        <Select.Option value={TaskPriority.MEDIUM}>Trung bình</Select.Option>
-                        <Select.Option value={TaskPriority.LOW}>Thấp</Select.Option>
+                        <Select.Option value={TaskPriority.URGENT}>{t('common.priority.urgent')}</Select.Option>
+                        <Select.Option value={TaskPriority.HIGH}>{t('common.priority.high')}</Select.Option>
+                        <Select.Option value={TaskPriority.MEDIUM}>{t('common.priority.medium')}</Select.Option>
+                        <Select.Option value={TaskPriority.LOW}>{t('common.priority.low')}</Select.Option>
                       </Select>
 
                       <Select
-                        placeholder="Lọc theo nhân sự"
+                        placeholder={t('tasks.filter_assignee')}
                         allowClear
                         value={tableAssigneeId}
                         onChange={setTableAssigneeId}
@@ -856,7 +925,7 @@ export const ProjectDetailPage: React.FC = () => {
                         icon={<PlusOutlined />}
                         onClick={() => handleOpenCreateTask(TaskStatus.TODO)}
                       >
-                        Thêm Công Việc Mới
+                        {t('tasks.new_task')}
                       </Button>
                     )}
                   </div>
@@ -878,7 +947,7 @@ export const ProjectDetailPage: React.FC = () => {
               label: (
                 <Space size={6}>
                   <UsergroupAddOutlined />
-                  <span>Thành Viên ({members.length})</span>
+                  <span>{t('projects.tabs.members')} ({members.length})</span>
                 </Space>
               ),
               children: (
@@ -894,10 +963,10 @@ export const ProjectDetailPage: React.FC = () => {
                   >
                     <div>
                       <Title level={5} style={{ margin: 0, color: '#0f172a' }}>
-                        Danh Sách Nhân Sự Tham Gia Dự Án
+                        {t('projects.detail.members_section_title')}
                       </Title>
                       <Text type="secondary" style={{ fontSize: 13 }}>
-                        Quản lý các thành viên và phân công vai trò phụ trách trong nhóm.
+                        {t('projects.detail.members_section_desc')}
                       </Text>
                     </div>
 
@@ -907,7 +976,7 @@ export const ProjectDetailPage: React.FC = () => {
                         icon={<UsergroupAddOutlined />}
                         onClick={() => setIsAddMemberModalOpen(true)}
                       >
-                        Thêm Thành Viên
+                        {t('projects.members_tab.add_member_btn')}
                       </Button>
                     )}
                   </div>
@@ -918,7 +987,7 @@ export const ProjectDetailPage: React.FC = () => {
                     rowKey="id"
                     loading={membersLoading}
                     pagination={false}
-                    scroll={{ x: 700 }}
+                    scroll={{ x: 880 }}
                   />
                 </div>
               ),
@@ -928,7 +997,7 @@ export const ProjectDetailPage: React.FC = () => {
               label: (
                 <Space size={6}>
                   <FieldTimeOutlined />
-                  <span>Yêu Cầu Gia Hạn</span>
+                  <span>{t('projects.tabs.extensions')}</span>
                   {extensions.filter((e) => e.status === ExtensionStatus.PENDING).length > 0 && (
                     <Badge
                       count={extensions.filter((e) => e.status === ExtensionStatus.PENDING).length}
@@ -953,24 +1022,24 @@ export const ProjectDetailPage: React.FC = () => {
                   >
                     <div>
                       <Title level={5} style={{ margin: 0, color: '#0f172a' }}>
-                        Danh Sách Yêu Cầu Gia Hạn Deadline
+                        {t('projects.detail.extensions_section_title')}
                       </Title>
                       <Text type="secondary" style={{ fontSize: 13 }}>
-                        Theo dõi các đề xuất xin lùi hạn hoàn thành và thực hiện xét duyệt (dành cho Quản lý dự án).
+                        {t('projects.detail.extensions_section_desc')}
                       </Text>
                     </div>
 
                     <Space size={10}>
                       <Select
-                        placeholder="Lọc theo trạng thái"
+                        placeholder={t('projects.detail.filter_extension_status')}
                         allowClear
                         value={extensionStatusFilter}
                         onChange={(val) => setExtensionStatusFilter(val)}
                         style={{ width: 180 }}
                         options={[
-                          { value: ExtensionStatus.PENDING, label: 'Chờ phê duyệt' },
-                          { value: ExtensionStatus.APPROVED, label: 'Đã chấp thuận' },
-                          { value: ExtensionStatus.REJECTED, label: 'Đã từ chối' },
+                          { value: ExtensionStatus.PENDING, label: t('common.status.pending') },
+                          { value: ExtensionStatus.APPROVED, label: t('common.status.approved') },
+                          { value: ExtensionStatus.REJECTED, label: t('common.status.rejected') },
                         ]}
                       />
                     </Space>
@@ -979,7 +1048,7 @@ export const ProjectDetailPage: React.FC = () => {
                   <Table
                     columns={[
                       {
-                        title: 'Mã',
+                        title: t('projects.detail.col_extension_code'),
                         dataIndex: 'id',
                         key: 'id',
                         width: 70,
@@ -988,7 +1057,7 @@ export const ProjectDetailPage: React.FC = () => {
                         ),
                       },
                       {
-                        title: 'Công Việc',
+                        title: t('projects.detail.col_extension_task'),
                         key: 'task',
                         render: (_, record: DeadlineExtension) => (
                           <div>
@@ -1001,18 +1070,18 @@ export const ProjectDetailPage: React.FC = () => {
                                 }
                               }}
                             >
-                              {record.task?.title || 'Công việc'}
+                              {record.task?.title || t('tasks.title')}
                             </Text>
                           </div>
                         ),
                       },
                       {
-                        title: 'Người Gửi Đơn',
+                        title: t('projects.detail.col_extension_requester'),
                         key: 'requester',
                         width: 180,
                         render: (_, record: DeadlineExtension) => (
                           <UserAvatar
-                            fullName={record.requester?.fullName || 'Người dùng'}
+                            fullName={record.requester?.fullName || 'User'}
                             avatarUrl={record.requester?.avatarUrl}
                             subtitle={record.requester?.email}
                             role={record.requester?.role}
@@ -1021,7 +1090,7 @@ export const ProjectDetailPage: React.FC = () => {
                         ),
                       },
                       {
-                        title: 'Điều Chỉnh Hạn',
+                        title: t('projects.detail.col_extension_adjustment'),
                         key: 'dates',
                         width: 220,
                         render: (_, record: DeadlineExtension) => {
@@ -1048,7 +1117,7 @@ export const ProjectDetailPage: React.FC = () => {
                         },
                       },
                       {
-                        title: 'Lý Do Xin Gia Hạn',
+                        title: t('projects.detail.col_extension_reason'),
                         dataIndex: 'reason',
                         key: 'reason',
                         ellipsis: true,
@@ -1059,14 +1128,14 @@ export const ProjectDetailPage: React.FC = () => {
                         ),
                       },
                       {
-                        title: 'Trạng Thái',
+                        title: t('projects.detail.col_extension_status'),
                         dataIndex: 'status',
                         key: 'status',
                         width: 140,
                         render: (status: ExtensionStatus) => <ExtensionStatusTag status={status} />,
                       },
                       {
-                        title: 'Thời Gian',
+                        title: t('projects.detail.col_extension_created_at'),
                         dataIndex: 'createdAt',
                         key: 'createdAt',
                         width: 130,
@@ -1077,23 +1146,26 @@ export const ProjectDetailPage: React.FC = () => {
                         ),
                       },
                       {
-                        title: 'Thao Tác',
+                        title: t('common.actions_col'),
                         key: 'actions',
                         width: 110,
                         fixed: 'right',
                         render: (_, record: DeadlineExtension) => {
                           const isPending = record.status === ExtensionStatus.PENDING;
+                          const canReviewThis = isManagerOrAdmin || isLead;
                           return (
                             <Button
-                              type={isPending && isManagerOrAdmin ? 'primary' : 'default'}
+                              type={isPending && canReviewThis ? 'primary' : 'default'}
                               size="small"
-                              icon={isPending && isManagerOrAdmin ? <FieldTimeOutlined /> : <EyeOutlined />}
+                              icon={isPending && canReviewThis ? <FieldTimeOutlined /> : <EyeOutlined />}
                               onClick={() => {
                                 setReviewingExtension(record);
                                 setIsReviewExtensionModalOpen(true);
                               }}
                             >
-                              {isPending && isManagerOrAdmin ? 'Xét Duyệt' : 'Chi Tiết'}
+                              {isPending && canReviewThis
+                                ? t('projects.detail.review_btn')
+                                : t('projects.detail.detail_btn')}
                             </Button>
                           );
                         },
@@ -1102,7 +1174,10 @@ export const ProjectDetailPage: React.FC = () => {
                     dataSource={extensions}
                     rowKey="id"
                     loading={extensionsLoading}
-                    pagination={{ pageSize: 8, showTotal: (total) => `Tổng cộng ${total} yêu cầu` }}
+                    pagination={{
+                      pageSize: 8,
+                      showTotal: (total) => t('projects.detail.total_extensions', { total }),
+                    }}
                     scroll={{ x: 950 }}
                   />
                 </div>
@@ -1113,7 +1188,7 @@ export const ProjectDetailPage: React.FC = () => {
               label: (
                 <Space size={6}>
                   <ScheduleOutlined />
-                  <span>Lộ Trình & Milestones</span>
+                  <span>{t('projects.tabs.roadmap')}</span>
                 </Space>
               ),
               children: (
@@ -1130,7 +1205,7 @@ export const ProjectDetailPage: React.FC = () => {
               label: (
                 <Space size={6}>
                   <FolderOpenOutlined />
-                  <span>Tài Liệu Đính Kèm</span>
+                  <span>{t('projects.tabs.documents')}</span>
                 </Space>
               ),
               children: (
@@ -1146,7 +1221,7 @@ export const ProjectDetailPage: React.FC = () => {
               label: (
                 <Space size={6}>
                   <HistoryOutlined />
-                  <span>Nhật Ký Hoạt Động</span>
+                  <span>{t('projects.tabs.activities')}</span>
                 </Space>
               ),
               children: <ProjectActivityTab projectId={projectId} />,
@@ -1180,6 +1255,17 @@ export const ProjectDetailPage: React.FC = () => {
         existingMemberUserIds={members.map((m) => m.userId)}
       />
 
+      {/* Modal Xem Thông Tin Thành Viên */}
+      <MemberDetailModal
+        open={isMemberDetailModalOpen}
+        onCancel={() => {
+          setIsMemberDetailModalOpen(false);
+          setViewingMember(null);
+        }}
+        member={viewingMember}
+        isMainPM={viewingMember ? project.managerId === viewingMember.userId : false}
+      />
+
       {/* Modal Tạo / Chỉnh Sửa Task */}
       <TaskFormModal
         open={isTaskModalOpen}
@@ -1200,6 +1286,11 @@ export const ProjectDetailPage: React.FC = () => {
         onClose={() => {
           setIsDetailModalOpen(false);
           setViewingTask(null);
+          if (searchParams.has('taskId')) {
+            const nextParams = new URLSearchParams(searchParams);
+            nextParams.delete('taskId');
+            setSearchParams(nextParams, { replace: true });
+          }
         }}
         task={viewingTask ? { ...viewingTask, project: viewingTask.project || project || undefined } : null}
         onEdit={handleOpenEditTask}
@@ -1226,7 +1317,7 @@ export const ProjectDetailPage: React.FC = () => {
           fetchTasks();
         }}
         extension={reviewingExtension}
-        canReview={isManagerOrAdmin}
+        canReview={isManagerOrAdmin || isLead}
       />
     </div>
   );

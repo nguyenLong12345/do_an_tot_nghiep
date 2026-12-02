@@ -11,6 +11,7 @@ import {
 } from 'antd';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
+import { useTranslation } from 'react-i18next';
 import { taskService } from '../../../services/task.service';
 import { milestoneService } from '../../../services/milestone.service';
 import type { Milestone } from '../../../types/roadmap';
@@ -23,6 +24,7 @@ import {
 } from '../../../types/task';
 import type { ProjectMember } from '../../../types/project';
 import { UserRole } from '../../../types/auth';
+import { getErrorMessage } from '../../../utils/error';
 
 const { TextArea } = Input;
 const { RangePicker } = DatePicker;
@@ -58,6 +60,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
   initialStatus = TaskStatus.TODO,
   initialMilestoneId,
 }) => {
+  const { t } = useTranslation();
   const [form] = Form.useForm<TaskFormValues>();
   const [loading, setLoading] = useState(false);
   const [milestones, setMilestones] = useState<Milestone[]>([]);
@@ -119,10 +122,14 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
     try {
       const startDate = values.dateRange?.[0]
         ? values.dateRange[0].format('YYYY-MM-DD')
-        : undefined;
+        : isEdit
+          ? null
+          : undefined;
       const dueDate = values.dateRange?.[1]
         ? values.dateRange[1].format('YYYY-MM-DD')
-        : undefined;
+        : isEdit
+          ? null
+          : undefined;
 
       if (isEdit && initialData) {
         const payload: UpdateTaskPayload = {
@@ -136,7 +143,7 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
           dueDate,
         };
         await taskService.updateTask(initialData.id, payload);
-        message.success('Cập nhật công việc thành công!');
+        message.success(t('tasks.form.success_update'));
       } else {
         const payload: CreateTaskPayload = {
           title: values.title.trim(),
@@ -145,17 +152,15 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
           status: TaskStatus.TODO,
           assigneeIds: values.assigneeIds || [],
           milestoneId: values.milestoneId || undefined,
-          startDate,
-          dueDate,
+          startDate: startDate ?? undefined,
+          dueDate: dueDate ?? undefined,
         };
         await taskService.createTask(projectId, payload);
-        message.success('Tạo công việc mới thành công!');
+        message.success(t('tasks.form.success_create'));
       }
       onSuccess();
     } catch (error: any) {
-      message.error(
-        error.response?.data?.message || 'Có lỗi xảy ra khi lưu công việc',
-      );
+      message.error(getErrorMessage(error, t('common.error_occurred')));
     } finally {
       setLoading(false);
     }
@@ -163,12 +168,12 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
 
   return (
     <Modal
-      title={isEdit ? 'Chỉnh Sửa Công Việc' : 'Tạo Công Việc Mới'}
+      title={isEdit ? t('tasks.form.title_edit') : t('tasks.form.title_create')}
       open={open}
       onCancel={onCancel}
       onOk={() => form.submit()}
-      okText={isEdit ? 'Lưu Thay Đổi' : 'Tạo Công Việc'}
-      cancelText="Hủy"
+      okText={isEdit ? t('tasks.form.submit_update') : t('tasks.form.submit_create')}
+      cancelText={t('common.cancel')}
       confirmLoading={loading}
       width={600}
       destroyOnClose
@@ -180,33 +185,33 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
         style={{ marginTop: 16 }}
       >
         <Form.Item
-          label="Tiêu đề công việc"
+          label={t('tasks.form.task_title_label')}
           name="title"
           rules={[
-            { required: true, message: 'Vui lòng nhập tiêu đề công việc' },
-            { max: 255, message: 'Tiêu đề tối đa 255 ký tự' },
+            { required: true, message: t('tasks.form.task_title_required') },
+            { max: 255, message: t('common.max_length', { max: 255, defaultValue: 'Tối đa 255 ký tự' }) },
           ]}
         >
-          <Input placeholder="Ví dụ: Thiết kế cơ sở dữ liệu cho Kanban" />
+          <Input placeholder={t('tasks.form.task_title_placeholder')} />
         </Form.Item>
 
         <Row gutter={16}>
           <Col span={isEdit ? 12 : 24}>
             <Form.Item
-              label="Mức độ ưu tiên"
+              label={t('tasks.form.priority_label')}
               name="priority"
-              rules={[{ required: true, message: 'Vui lòng chọn độ ưu tiên' }]}
+              rules={[{ required: true, message: t('tasks.form.priority_required') }]}
             >
-              <Select placeholder="Chọn độ ưu tiên">
-                <Select.Option value={TaskPriority.LOW}>Thấp (Low)</Select.Option>
+              <Select placeholder={t('tasks.filter_priority')}>
+                <Select.Option value={TaskPriority.LOW}>{t('common.priority.low')}</Select.Option>
                 <Select.Option value={TaskPriority.MEDIUM}>
-                  Trung bình (Medium)
+                  {t('common.priority.medium')}
                 </Select.Option>
                 <Select.Option value={TaskPriority.HIGH}>
-                  Cao (High)
+                  {t('common.priority.high')}
                 </Select.Option>
                 <Select.Option value={TaskPriority.URGENT}>
-                  Khẩn cấp (Urgent)
+                  {t('common.priority.urgent')}
                 </Select.Option>
               </Select>
             </Form.Item>
@@ -215,17 +220,17 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
           {isEdit && (
             <Col span={12}>
               <Form.Item
-                label="Trạng thái"
+                label={t('tasks.form.status_label')}
                 name="status"
-                rules={[{ required: true, message: 'Vui lòng chọn trạng thái' }]}
+                rules={[{ required: true, message: t('tasks.form.status_required') }]}
               >
-                <Select placeholder="Chọn trạng thái">
-                  <Select.Option value={TaskStatus.TODO}>Cần làm</Select.Option>
+                <Select placeholder={t('tasks.form.status_label')}>
+                  <Select.Option value={TaskStatus.TODO}>{t('common.status.todo')}</Select.Option>
                   <Select.Option value={TaskStatus.IN_PROGRESS}>
-                    Đang thực hiện
+                    {t('common.status.in_progress')}
                   </Select.Option>
                   <Select.Option value={TaskStatus.DONE}>
-                    Hoàn thành
+                    {t('common.status.done')}
                   </Select.Option>
                 </Select>
               </Form.Item>
@@ -235,10 +240,10 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
 
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Item label="Người thực hiện" name="assigneeIds">
+            <Form.Item label={t('tasks.form.assignee_label')} name="assigneeIds">
               <Select
                 mode="multiple"
-                placeholder="Chọn các thành viên đảm nhiệm"
+                placeholder={t('tasks.form.assignee_placeholder')}
                 allowClear
                 showSearch
                 optionFilterProp="label"
@@ -252,20 +257,20 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
           </Col>
 
           <Col span={12}>
-            <Form.Item label="Thời hạn công việc" name="dateRange">
+            <Form.Item label={t('tasks.form.due_date_label')} name="dateRange">
               <RangePicker
                 style={{ width: '100%' }}
                 format="DD/MM/YYYY"
-                placeholder={['Bắt đầu', 'Hạn chót']}
+                placeholder={[t('tasks.form.start_date_placeholder'), t('tasks.form.end_date_placeholder')]}
               />
             </Form.Item>
           </Col>
         </Row>
 
-        <Form.Item label="Cột mốc phát triển (Milestone)" name="milestoneId">
+        <Form.Item label={t('tasks.form.milestone_label')} name="milestoneId">
           <Select
             allowClear
-            placeholder="Gắn công việc vào cột mốc đo lường tiến độ (tùy chọn)"
+            placeholder={t('tasks.form.milestone_placeholder')}
             options={milestones.map((m) => ({
               value: m.id,
               label: `${m.title} (Hạn: ${dayjs(m.dueDate).format('DD/MM/YYYY')})`,
@@ -273,10 +278,10 @@ export const TaskFormModal: React.FC<TaskFormModalProps> = ({
           />
         </Form.Item>
 
-        <Form.Item label="Mô tả chi tiết" name="description">
+        <Form.Item label={t('tasks.form.desc_label')} name="description">
           <TextArea
             rows={4}
-            placeholder="Nêu rõ yêu cầu kỹ thuật, checklist hoàn thành hoặc tài liệu tham khảo..."
+            placeholder={t('tasks.form.desc_placeholder')}
           />
         </Form.Item>
       </Form>

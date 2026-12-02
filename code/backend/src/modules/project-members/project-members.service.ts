@@ -4,7 +4,6 @@ import {
   ConflictException,
   ForbiddenException,
   BadRequestException,
-  Logger,
   OnApplicationBootstrap,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -15,15 +14,19 @@ import { User } from '../users/entities/user.entity';
 import { AddProjectMemberDto } from './dto/add-project-member.dto';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import {
+  ActivityAction,
+  ActivityEntityType,
+  NotificationType,
   ProjectMemberRole,
+  ReferenceType,
   UserRole,
   UserStatus,
 } from '../../common/constants/system.constant';
+import { NotificationsService } from '../notifications/notifications.service';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 
 @Injectable()
 export class ProjectMembersService implements OnApplicationBootstrap {
-  private readonly logger = new Logger(ProjectMembersService.name);
-
   constructor(
     @InjectRepository(ProjectMember)
     private readonly memberRepository: Repository<ProjectMember>,
@@ -31,6 +34,8 @@ export class ProjectMembersService implements OnApplicationBootstrap {
     private readonly projectRepository: Repository<Project>,
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
+    private readonly notificationsService: NotificationsService,
+    private readonly activityLogsService: ActivityLogsService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -41,16 +46,26 @@ export class ProjectMembersService implements OnApplicationBootstrap {
     });
     if (adminUsers.length > 0) {
       const adminIds = adminUsers.map((u) => u.id);
-      const deleteResult = await this.memberRepository
+      await this.memberRepository
         .createQueryBuilder()
         .delete()
         .from(ProjectMember)
         .where('userId IN (:...adminIds)', { adminIds })
         .execute();
-      if (deleteResult.affected && deleteResult.affected > 0) {
-        this.logger.log(
-          `Đã dọn dẹp ${deleteResult.affected} bản ghi Admin khỏi danh sách thành viên dự án (project_members).`,
-        );
+    }
+
+    // Đồng bộ dữ liệu lịch sử: đảm bảo ngày tham gia dự án (joined_at) không sớm hơn ngày tạo tài khoản
+    const mismatchedMembers = await this.memberRepository
+      .createQueryBuilder('pm')
+      .innerJoinAndSelect('pm.user', 'user')
+      .where('pm.joinedAt < user.createdAt')
+      .getMany();
+
+    for (const pm of mismatchedMembers) {
+      if (pm.user?.createdAt) {
+        await this.memberRepository.update(pm.id, {
+          joinedAt: pm.user.createdAt,
+        });
       }
     }
   }
@@ -147,14 +162,44 @@ export class ProjectMembersService implements OnApplicationBootstrap {
         ? ProjectMemberRole.LEAD
         : ProjectMemberRole.MEMBER;
 
+    const now = new Date();
+    const joinedAt =
+      targetUser.createdAt && targetUser.createdAt > now
+        ? targetUser.createdAt
+        : now;
+
     const member = this.memberRepository.create({
       projectId,
       userId: addMemberDto.userId,
       roleInProject: autoRole,
+      joinedAt,
     });
 
     const saved = await this.memberRepository.save(member);
     saved.user = targetUser;
+
+    // Ghi vết audit log
+    await this.activityLogsService.log({
+      userId: currentUser.id,
+      projectId,
+      action: ActivityAction.CREATE,
+      entityType: ActivityEntityType.MEMBER,
+      entityId: saved.id,
+      details: `Thêm thành viên "${targetUser.fullName}" vào dự án với vai trò ${autoRole}`,
+    });
+
+    // Gửi thông báo cho nhân sự được thêm vào dự án
+    if (targetUser.id !== currentUser.id) {
+      await this.notificationsService.create({
+        userId: targetUser.id,
+        title: 'Tham gia dự án mới',
+        content: `Bạn vừa được thêm vào dự án "${project.name}" với vai trò ${autoRole}`,
+        type: NotificationType.PROJECT_MEMBER_ADDED,
+        referenceType: ReferenceType.PROJECT,
+        referenceId: projectId,
+      });
+    }
+
     return saved;
   }
 
@@ -196,5 +241,27 @@ export class ProjectMembersService implements OnApplicationBootstrap {
     }
 
     await this.memberRepository.remove(member);
+
+    // Gửi thông báo cho nhân sự bị gỡ khỏi dự án
+    if (targetUserId !== currentUser.id) {
+      await this.notificationsService.create({
+        userId: targetUserId,
+        title: 'Rời khỏi dự án',
+        content: `Bạn đã được gỡ khỏi dự án "${project.name}"`,
+        type: NotificationType.PROJECT_MEMBER_REMOVED,
+        referenceType: ReferenceType.PROJECT,
+        referenceId: projectId,
+      });
+    }
+
+    // Ghi vết audit log
+    await this.activityLogsService.log({
+      userId: currentUser.id,
+      projectId,
+      action: ActivityAction.DELETE,
+      entityType: ActivityEntityType.MEMBER,
+      entityId: targetUserId,
+      details: `Xóa thành viên khỏi dự án #${projectId}`,
+    });
   }
 }

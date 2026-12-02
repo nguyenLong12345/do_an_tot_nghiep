@@ -1,0 +1,8 @@
+export const DATE_FORMATS = {
+  DATE: 'DD/MM/YYYY',
+  DATE_TIME: 'DD/MM/YYYY HH:mm',
+  DATE_TIME_SEC: 'DD/MM/YYYY HH:mm:ss',
+  ACTIVITY_TIME: 'HH:mm - DD/MM/YYYY',
+  SHORT_DATE: 'DD/MM',
+  PAYLOAD_DATE: 'YYYY-MM-DD',
+} as const;

@@ -59,8 +59,8 @@ export interface UpdateTaskPayload {
   assigneeIds?: number[];
   assigneeId?: number | null;
   milestoneId?: number | null;
-  startDate?: string;
-  dueDate?: string;
+  startDate?: string | null;
+  dueDate?: string | null;
 }
 
 export interface UpdateTaskStatusPayload {

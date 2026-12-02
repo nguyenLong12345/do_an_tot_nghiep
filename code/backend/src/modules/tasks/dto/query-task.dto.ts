@@ -5,6 +5,7 @@ import {
   TaskPriority,
   TaskStatus,
 } from '../../../common/constants/system.constant';
+import { ToBoolean } from '../../../common/decorators/to-boolean.decorator';
 
 export class QueryTaskDto {
   @ApiPropertyOptional({
@@ -63,6 +64,7 @@ export class QueryTaskDto {
     description: 'Chỉ lọc các công việc được phân công cho người dùng hiện tại',
   })
   @IsOptional()
+  @ToBoolean()
   @IsBoolean({ message: 'onlyMyTasks phải là boolean' })
   onlyMyTasks?: boolean;
 
@@ -71,6 +73,7 @@ export class QueryTaskDto {
     description: 'Lọc các công việc đã quá hạn hoàn thành',
   })
   @IsOptional()
+  @ToBoolean()
   @IsBoolean({ message: 'isOverdue phải là boolean' })
   isOverdue?: boolean;
 }

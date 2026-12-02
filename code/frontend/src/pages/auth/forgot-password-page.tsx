@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Card, Form, Input, Button, Typography, Alert } from 'antd';
 import { ArrowLeftOutlined, SendOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { authService } from '../../services/auth.service';
 import type { ForgotPasswordPayload } from '../../types/auth';
@@ -8,6 +9,7 @@ import type { ForgotPasswordPayload } from '../../types/auth';
 const { Title, Text } = Typography;
 
 export const ForgotPasswordPage: React.FC = () => {
+  const { t } = useTranslation();
   const [form] = Form.useForm<ForgotPasswordPayload>();
   const [loading, setLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -21,14 +23,12 @@ export const ForgotPasswordPage: React.FC = () => {
     try {
       const res = await authService.forgotPassword(values);
       setSuccessMessage(
-        res.data?.message ||
-          'Nếu email tồn tại trong hệ thống, hướng dẫn đặt lại mật khẩu đã được gửi đến hòm thư của bạn.',
+        res.data?.message || t('auth.forgot_password.success_message'),
       );
       form.resetFields();
     } catch (error: any) {
       setErrorMessage(
-        error.response?.data?.message ||
-          'Không thể gửi yêu cầu đặt lại mật khẩu. Vui lòng thử lại sau.',
+        error.response?.data?.message || t('common.messages.network_error'),
       );
     } finally {
       setLoading(false);
@@ -47,10 +47,10 @@ export const ForgotPasswordPage: React.FC = () => {
     >
       <div style={{ textAlign: 'center', marginBottom: 24 }}>
         <Title level={3} style={{ marginBottom: 6, color: '#0f172a', fontWeight: 600 }}>
-          Khôi Phục Mật Khẩu
+          {t('auth.forgot_password.title')}
         </Title>
         <Text type="secondary" style={{ fontSize: 13, color: '#64748b' }}>
-          Nhập email đăng ký tài khoản để nhận đường dẫn đặt lại mật khẩu
+          {t('auth.forgot_password.subtitle')}
         </Text>
       </div>
 
@@ -76,18 +76,17 @@ export const ForgotPasswordPage: React.FC = () => {
         form={form}
         layout="vertical"
         onFinish={handleFinish}
-        requiredMark={false}
       >
         <Form.Item
-          label={<span style={{ fontWeight: 500, color: '#334155' }}>Email tài khoản</span>}
+          label={<span style={{ fontWeight: 500, color: '#334155' }}>{t('auth.forgot_password.email_label')}</span>}
           name="email"
           rules={[
-            { required: true, message: 'Vui lòng nhập email của bạn' },
-            { type: 'email', message: 'Email không đúng định dạng' },
+            { required: true, message: t('auth.forgot_password.validation.email_required') },
+            { type: 'email', message: t('auth.forgot_password.validation.email_invalid') },
           ]}
         >
           <Input
-            placeholder="user@htqlcv.com"
+            placeholder={t('auth.forgot_password.email_placeholder')}
             size="large"
           />
         </Form.Item>
@@ -102,7 +101,7 @@ export const ForgotPasswordPage: React.FC = () => {
             icon={<SendOutlined />}
             style={{ fontWeight: 500, height: 42 }}
           >
-            Gửi yêu cầu khôi phục
+            {t('auth.forgot_password.submit_button')}
           </Button>
         </Form.Item>
 
@@ -113,7 +112,7 @@ export const ForgotPasswordPage: React.FC = () => {
             onClick={() => navigate('/login')}
             style={{ fontSize: 13 }}
           >
-            Quay lại trang Đăng nhập
+            {t('auth.forgot_password.back_to_login')}
           </Button>
         </div>
       </Form>

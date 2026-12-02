@@ -3,7 +3,6 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
-  Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -16,10 +15,13 @@ import { UpdateMilestoneDto } from './dto/update-milestone.dto';
 import { QueryMilestoneDto } from './dto/query-milestone.dto';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import {
+  ActivityAction,
+  ActivityEntityType,
   MilestoneStatus,
   TaskStatus,
   UserRole,
 } from '../../common/constants/system.constant';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 
 const PERCENT_MULTIPLIER = 100;
 
@@ -31,8 +33,6 @@ export interface MilestoneWithProgress extends Milestone {
 
 @Injectable()
 export class MilestonesService {
-  private readonly logger = new Logger(MilestonesService.name);
-
   constructor(
     @InjectRepository(Milestone)
     private readonly milestoneRepository: Repository<Milestone>,
@@ -42,6 +42,7 @@ export class MilestonesService {
     private readonly memberRepository: Repository<ProjectMember>,
     @InjectRepository(Roadmap)
     private readonly roadmapRepository: Repository<Roadmap>,
+    private readonly activityLogsService: ActivityLogsService,
   ) {}
 
   private async checkProjectAccess(
@@ -97,6 +98,8 @@ export class MilestonesService {
       .createQueryBuilder('milestone')
       .leftJoinAndSelect('milestone.roadmap', 'roadmap')
       .leftJoinAndSelect('milestone.tasks', 'tasks')
+      .leftJoinAndSelect('tasks.assignees', 'assignees')
+      .leftJoinAndSelect('tasks.assignee', 'assignee')
       .where('milestone.projectId = :projectId', { projectId });
 
     if (query.roadmapId) {
@@ -113,6 +116,7 @@ export class MilestonesService {
 
     const milestones = await queryBuilder
       .orderBy('milestone.dueDate', 'ASC')
+      .addOrderBy('tasks.dueDate', 'ASC')
       .getMany();
 
     return milestones.map((m) => {
@@ -158,7 +162,16 @@ export class MilestonesService {
     });
 
     const saved = await this.milestoneRepository.save(milestone);
-    this.logger.log(`Tạo mới cột mốc #${saved.id} ("${saved.title}") cho dự án #${projectId}`);
+
+    await this.activityLogsService.log({
+      userId: currentUser.id,
+      projectId,
+      action: ActivityAction.CREATE,
+      entityType: ActivityEntityType.MILESTONE,
+      entityId: saved.id,
+      details: `Tạo mới cột mốc "${saved.title}"`,
+    });
+
     return saved;
   }
 
@@ -190,7 +203,16 @@ export class MilestonesService {
 
     Object.assign(milestone, dto);
     const updated = await this.milestoneRepository.save(milestone);
-    this.logger.log(`Cập nhật cột mốc #${id} ("${updated.title}")`);
+
+    await this.activityLogsService.log({
+      userId: currentUser.id,
+      projectId: milestone.projectId,
+      action: ActivityAction.UPDATE,
+      entityType: ActivityEntityType.MILESTONE,
+      entityId: updated.id,
+      details: `Cập nhật cột mốc "${updated.title}"`,
+    });
+
     return updated;
   }
 
@@ -205,7 +227,15 @@ export class MilestonesService {
 
     await this.checkProjectAccess(milestone.projectId, currentUser, true);
 
+    await this.activityLogsService.log({
+      userId: currentUser.id,
+      projectId: milestone.projectId,
+      action: ActivityAction.DELETE,
+      entityType: ActivityEntityType.MILESTONE,
+      entityId: id,
+      details: `Xóa cột mốc "${milestone.title}"`,
+    });
+
     await this.milestoneRepository.remove(milestone);
-    this.logger.log(`Xóa cột mốc #${id} ("${milestone.title}")`);
   }
 }

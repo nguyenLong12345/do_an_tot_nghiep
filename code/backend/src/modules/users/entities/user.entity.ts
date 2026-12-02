@@ -6,7 +6,7 @@ import {
   UpdateDateColumn,
   Index,
 } from 'typeorm';
-import { UserRole, UserStatus } from '../../../common/constants/system.constant';
+import { Gender, UserRole, UserStatus } from '../../../common/constants/system.constant';
 
 @Entity('users')
 @Index('idx_users_role_status', ['role', 'status'])
@@ -28,6 +28,28 @@ export class User {
 
   @Column({ name: 'avatar_url', type: 'varchar', length: 500, nullable: true })
   avatarUrl?: string;
+
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  department?: string;
+
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  position?: string;
+
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  address?: string;
+
+  @Column({ name: 'date_of_birth', type: 'date', nullable: true })
+  dateOfBirth?: string;
+
+  @Column({
+    type: 'enum',
+    enum: Gender,
+    nullable: true,
+  })
+  gender?: Gender;
+
+  @Column({ type: 'text', nullable: true })
+  bio?: string;
 
   @Column({
     type: 'enum',

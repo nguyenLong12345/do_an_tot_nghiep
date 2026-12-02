@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsEnum, IsInt, IsOptional } from 'class-validator';
 import { ExtensionStatus } from '../../../common/constants/system.constant';
 
 export class QueryDeadlineExtensionDto {
@@ -11,4 +12,13 @@ export class QueryDeadlineExtensionDto {
   @IsOptional()
   @IsEnum(ExtensionStatus, { message: 'Trạng thái lọc không hợp lệ' })
   status?: ExtensionStatus;
+
+  @ApiPropertyOptional({
+    description: 'Lọc theo ID dự án',
+    example: 1,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'Project ID phải là số nguyên' })
+  projectId?: number;
 }

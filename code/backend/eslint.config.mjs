@@ -25,12 +25,15 @@ export default tseslint.config(
       '@typescript-eslint/no-magic-numbers': ['error', { ignore: [-1, 0, 1, 200, 400, 401, 403, 404, 500], ignoreArrayIndexes: true }],
       'unicorn/filename-case': ['error', { case: 'kebabCase', ignore: ['main.ts', 'app.module.ts', 'app.controller.ts', 'app.service.ts', 'typeorm.config.ts', 'app.config.ts'] }],
       'unused-imports/no-unused-imports': 'error',
-      'boundaries/element-types': [
+      'boundaries/dependencies': [
         'error',
         {
           default: 'allow',
-          rules: [
-            { from: 'common', disallow: ['modules'] }
+          policies: [
+            {
+              from: { element: { type: 'common' } },
+              disallow: [{ to: { element: { type: 'modules' } } }]
+            }
           ]
         }
       ]

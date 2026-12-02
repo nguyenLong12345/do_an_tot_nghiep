@@ -6,9 +6,14 @@ import { ProjectMember } from '../project-members/entities/project-member.entity
 import { ProjectFilesService } from './project-files.service';
 import { ProjectFilesController } from './project-files.controller';
 
+import { ActivityLogsModule } from '../activity-logs/activity-logs.module';
+import { NotificationsModule } from '../notifications/notifications.module';
+
 @Module({
   imports: [
     TypeOrmModule.forFeature([ProjectFile, Project, ProjectMember]),
+    ActivityLogsModule,
+    NotificationsModule,
   ],
   controllers: [ProjectFilesController],
   providers: [ProjectFilesService],

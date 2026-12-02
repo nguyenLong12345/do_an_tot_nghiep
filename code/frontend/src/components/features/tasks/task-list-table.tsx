@@ -1,5 +1,5 @@
 import React from 'react';
-import { Table, Tag, Typography, Space, Button, Tooltip, Popconfirm, Avatar } from 'antd';
+import { Table, Typography, Space, Button, Tooltip, Popconfirm, Avatar, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   EyeOutlined,
@@ -7,11 +7,14 @@ import {
   DeleteOutlined,
   CalendarOutlined,
   ClockCircleOutlined,
+  ExclamationCircleOutlined,
 } from '@ant-design/icons';
-import { TaskStatus, type Task } from '../../../types/task';
+import { useTranslation } from 'react-i18next';
+import { TaskPriority, TaskStatus, type Task } from '../../../types/task';
 import { TaskPriorityTag } from './task-priority-tag';
 import { TaskStatusTag } from './task-status-tag';
 import { UserAvatar } from '../../common/user-avatar';
+import { formatDate, getDaysDiffFromToday } from '../../../utils/date';
 
 const { Text } = Typography;
 
@@ -26,6 +29,19 @@ interface TaskListTableProps {
   showProjectColumn?: boolean;
 }
 
+const priorityWeight: Record<string, number> = {
+  [TaskPriority.URGENT]: 4,
+  [TaskPriority.HIGH]: 3,
+  [TaskPriority.MEDIUM]: 2,
+  [TaskPriority.LOW]: 1,
+};
+
+const statusWeight: Record<string, number> = {
+  [TaskStatus.TODO]: 1,
+  [TaskStatus.IN_PROGRESS]: 2,
+  [TaskStatus.DONE]: 3,
+};
+
 export const TaskListTable: React.FC<TaskListTableProps> = ({
   tasks,
   loading,
@@ -34,32 +50,63 @@ export const TaskListTable: React.FC<TaskListTableProps> = ({
   onDeleteTask,
   canEdit,
   canDelete,
-  showProjectColumn = false,
+  showProjectColumn = true,
 }) => {
-  const columns: ColumnsType<Task> = [
+  const { t } = useTranslation();
 
+  const getDeadlineInfo = (dueDate?: string, status?: TaskStatus) => {
+    if (!dueDate) return { type: 'none' as const, formatted: t('tasks.table.no_due_date') };
+
+    const diffDays = getDaysDiffFromToday(dueDate);
+    const formatted = formatDate(dueDate, dueDate);
+
+    if (status === TaskStatus.DONE || diffDays === null) {
+      return { type: 'normal' as const, formatted, label: undefined };
+    }
+
+    if (diffDays < 0) {
+      return {
+        type: 'danger' as const,
+        formatted,
+        label: t('tasks.table.overdue'),
+      };
+    }
+    if (diffDays <= 2) {
+      return {
+        type: 'warning' as const,
+        formatted,
+        label: diffDays === 0 ? t('tasks.table.today') : t('tasks.table.days_left', { days: diffDays }),
+      };
+    }
+    return { type: 'normal' as const, formatted, label: undefined };
+  };
+
+  const columns: ColumnsType<Task> = [
     ...(showProjectColumn
       ? [
           {
-            title: 'Dự Án',
+            title: t('tasks.table.col_project'),
             key: 'project',
             width: 140,
-            render: (_: any, record: Task) =>
+            render: (_: unknown, record: Task) =>
               record.project ? (
-                <Tooltip title={record.project.name}>
-                  <Tag
-                    color="blue"
-                    style={{
-                      fontWeight: 600,
-                      borderRadius: 4,
-                      padding: '1px 8px',
-                    }}
-                  >
-                    {record.project.code}
-                  </Tag>
-                </Tooltip>
+                <Text
+                  strong
+                  style={{
+                    fontSize: 13,
+                    color: '#0f172a',
+                    display: 'block',
+                    maxWidth: 180,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                  title={record.project.name}
+                >
+                  {record.project.name}
+                </Text>
               ) : (
-                <Text type="secondary" style={{ fontSize: 12 }}>
+                <Text type="secondary" style={{ fontSize: 13 }}>
                   -
                 </Text>
               ),
@@ -67,18 +114,23 @@ export const TaskListTable: React.FC<TaskListTableProps> = ({
         ]
       : []),
     {
-      title: 'Tiêu Đề Công Việc',
+      title: t('tasks.table.col_title'),
       dataIndex: 'title',
       key: 'title',
       render: (title: string, record: Task) => (
-        <div style={{ maxWidth: 360 }}>
+        <div style={{ maxWidth: 420 }}>
           <Text
             strong
             style={{
               color: '#0f172a',
               cursor: 'pointer',
               fontSize: 13,
-              display: 'block',
+              fontWeight: 600,
+              display: '-webkit-box',
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
+              lineHeight: 1.4,
             }}
             onClick={() => onTaskClick(record)}
           >
@@ -88,8 +140,15 @@ export const TaskListTable: React.FC<TaskListTableProps> = ({
             <Tooltip title={record.description}>
               <Text
                 type="secondary"
-                ellipsis
-                style={{ fontSize: 12, color: '#64748b', display: 'block' }}
+                style={{
+                  fontSize: 12,
+                  color: '#64748b',
+                  display: 'block',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  marginTop: 2,
+                }}
               >
                 {record.description}
               </Text>
@@ -99,24 +158,27 @@ export const TaskListTable: React.FC<TaskListTableProps> = ({
       ),
     },
     {
-      title: 'Độ Ưu Tiên',
+      title: t('tasks.table.col_priority'),
       dataIndex: 'priority',
       key: 'priority',
       width: 130,
+      sorter: (a, b) =>
+        (priorityWeight[a.priority] || 0) - (priorityWeight[b.priority] || 0),
       render: (priority) => <TaskPriorityTag priority={priority} />,
     },
     {
-      title: 'Trạng Thái',
+      title: t('tasks.table.col_status'),
       dataIndex: 'status',
       key: 'status',
       width: 140,
+      sorter: (a, b) => (statusWeight[a.status] || 0) - (statusWeight[b.status] || 0),
       render: (status) => <TaskStatusTag status={status} />,
     },
     {
-      title: 'Người Thực Hiện',
+      title: t('tasks.table.col_assignee'),
       key: 'assignees',
-      width: 140,
-      render: (_, record: Task) => {
+      width: 170,
+      render: (_: unknown, record: Task) => {
         const assignees =
           record.assignees && record.assignees.length > 0
             ? record.assignees
@@ -126,75 +188,134 @@ export const TaskListTable: React.FC<TaskListTableProps> = ({
 
         if (assignees.length === 0) {
           return (
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              Chưa phân công
+            <Text type="secondary" style={{ fontSize: 13, color: '#94a3b8' }}>
+              {t('tasks.table.unassigned')}
+            </Text>
+          );
+        }
+
+        if (assignees.length === 1) {
+          const user = assignees[0];
+          return (
+            <Tooltip title={`${user.fullName} (${user.email})`}>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  maxWidth: 160,
+                }}
+              >
+                <UserAvatar
+                  fullName={user.fullName}
+                  avatarUrl={user.avatarUrl}
+                  role={user.role}
+                  size={24}
+                  showName={false}
+                />
+                <Text
+                  style={{
+                    fontSize: 13,
+                    color: '#0f172a',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {user.fullName}
+                </Text>
+              </div>
+            </Tooltip>
+          );
+        }
+
+        return (
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <Avatar.Group
+              maxCount={2}
+              size={24}
+              maxStyle={{
+                color: '#1e293b',
+                backgroundColor: '#e2e8f0',
+                fontSize: 11,
+                fontWeight: 600,
+              }}
+            >
+              {assignees.map((u) => (
+                <Tooltip key={u.id} title={`${u.fullName} (${u.email})`}>
+                  <UserAvatar
+                    fullName={u.fullName}
+                    avatarUrl={u.avatarUrl}
+                    role={u.role}
+                    size={24}
+                    showName={false}
+                  />
+                </Tooltip>
+              ))}
+            </Avatar.Group>
+            <Text style={{ fontSize: 12, color: '#64748b', whiteSpace: 'nowrap' }}>
+              {assignees[0].fullName} +{assignees.length - 1}
+            </Text>
+          </div>
+        );
+      },
+    },
+    {
+      title: t('tasks.table.col_due_date'),
+      key: 'dueDate',
+      width: 160,
+      sorter: (a, b) =>
+        new Date(a.dueDate || 0).getTime() - new Date(b.dueDate || 0).getTime(),
+      render: (_: unknown, record: Task) => {
+        const info = getDeadlineInfo(record.dueDate, record.status);
+
+        if (info.type === 'none') {
+          return (
+            <Text type="secondary" style={{ fontSize: 13 }}>
+              -
             </Text>
           );
         }
 
         return (
-          <Avatar.Group
-            maxCount={3}
-            size="small"
-            maxStyle={{
-              color: '#1e293b',
-              backgroundColor: '#e2e8f0',
-              fontSize: 11,
-              fontWeight: 600,
-            }}
-          >
-            {assignees.map((u) => (
-              <Tooltip key={u.id} title={`${u.fullName} (${u.email})`}>
-                <UserAvatar
-                  fullName={u.fullName}
-                  avatarUrl={u.avatarUrl}
-                  role={u.role}
-                  size="small"
-                  showName={false}
-                />
-              </Tooltip>
-            ))}
-          </Avatar.Group>
-        );
-      },
-    },
-    {
-      title: 'Hạn Hoàn Thành',
-      key: 'dueDate',
-      width: 150,
-      render: (_, record: Task) => {
-        const isOverdue =
-          record.dueDate &&
-          record.status !== TaskStatus.DONE &&
-          new Date(record.dueDate).getTime() < new Date().setHours(0, 0, 0, 0);
-
-        return (
-          <div style={{ fontSize: 12, lineHeight: 1.4 }}>
-            <div
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <span
               style={{
-                color: isOverdue ? '#dc2626' : '#475569',
-                fontWeight: isOverdue ? 600 : 400,
+                fontSize: 13,
+                color:
+                  info.type === 'danger'
+                    ? '#ef4444'
+                    : info.type === 'warning'
+                      ? '#d97706'
+                      : '#0f172a',
+                fontWeight: info.type !== 'normal' ? 600 : 400,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
               }}
             >
-              <CalendarOutlined
-                style={{
-                  marginRight: 6,
-                  color: isOverdue ? '#dc2626' : '#94a3b8',
-                }}
-              />
-              <span>
-                {record.dueDate
-                  ? new Date(record.dueDate).toLocaleDateString('vi-VN')
-                  : 'Không có hạn'}
-              </span>
-            </div>
-            {isOverdue && (
+              {info.type === 'danger' ? (
+                <ClockCircleOutlined style={{ color: '#ef4444' }} />
+              ) : info.type === 'warning' ? (
+                <ExclamationCircleOutlined style={{ color: '#f59e0b' }} />
+              ) : (
+                <CalendarOutlined style={{ color: '#94a3b8' }} />
+              )}
+              {info.formatted}
+            </span>
+            {info.label && (
               <Tag
-                color="error"
-                icon={<ClockCircleOutlined />}
-                style={{ fontSize: 10, padding: '0 6px', margin: '2px 0 0 0' }}
+                color={info.type === 'danger' ? 'error' : 'warning'}
+                style={{
+                  fontSize: 10,
+                  padding: '0 5px',
+                  lineHeight: '18px',
+                  borderRadius: 4,
+                  margin: 0,
+                  fontWeight: 600,
+                }}
               >
-                Quá hạn
+                {info.label}
               </Tag>
             )}
           </div>
@@ -202,47 +323,47 @@ export const TaskListTable: React.FC<TaskListTableProps> = ({
       },
     },
     {
-      title: 'Thao Tác',
+      title: t('tasks.table.col_actions'),
       key: 'actions',
-      width: 120,
+      width: 110,
       align: 'right',
-      render: (_, record: Task) => (
-        <Space size={4}>
-          <Tooltip title="Xem chi tiết">
+      render: (_: unknown, record: Task) => (
+        <Space size={2}>
+          <Tooltip title={t('tasks.table.view_detail')}>
             <Button
               type="text"
               size="small"
-              icon={<EyeOutlined style={{ color: '#1677ff' }} />}
+              icon={<EyeOutlined style={{ color: '#2563eb' }} />}
               onClick={() => onTaskClick(record)}
             />
           </Tooltip>
 
           {canEdit && (
-            <Tooltip title="Chỉnh sửa">
+            <Tooltip title={t('tasks.table.edit')}>
               <Button
                 type="text"
                 size="small"
-                icon={<EditOutlined style={{ color: '#d97706' }} />}
+                icon={<EditOutlined style={{ color: '#64748b' }} />}
                 onClick={() => onEditTask(record)}
               />
             </Tooltip>
           )}
 
           {canDelete && (
-            <Tooltip title="Xóa">
+            <Tooltip title={t('tasks.table.delete')}>
               <Popconfirm
-                title="Xác nhận xóa công việc"
-                description={`Bạn có chắc muốn xóa công việc "${record.title}"?`}
+                title={t('tasks.table.confirm_delete_title')}
+                description={t('tasks.table.confirm_delete_desc', { title: record.title })}
                 onConfirm={() => onDeleteTask(record.id)}
-                okText="Xóa"
-                cancelText="Hủy"
+                okText={t('common.confirm')}
+                cancelText={t('common.cancel')}
                 okButtonProps={{ danger: true }}
               >
                 <Button
                   type="text"
                   danger
                   size="small"
-                  icon={<DeleteOutlined />}
+                  icon={<DeleteOutlined style={{ color: '#ef4444' }} />}
                 />
               </Popconfirm>
             </Tooltip>
@@ -263,9 +384,14 @@ export const TaskListTable: React.FC<TaskListTableProps> = ({
         showSizeChanger: true,
         pageSizeOptions: ['10', '20', '50'],
         showTotal: (total, range) =>
-          `Hiển thị ${range[0]}-${range[1]} trên tổng số ${total} công việc`,
+          t('tasks.table.pagination_total', {
+            from: range[0],
+            to: range[1],
+            total,
+          }),
       }}
       scroll={{ x: 950 }}
     />
   );
 };
+export default TaskListTable;

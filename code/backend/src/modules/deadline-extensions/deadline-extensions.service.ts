@@ -3,7 +3,6 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
-  Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
@@ -16,17 +15,24 @@ import { CreateDeadlineExtensionDto } from './dto/create-deadline-extension.dto'
 import { ReviewDeadlineExtensionDto } from './dto/review-deadline-extension.dto';
 import { QueryDeadlineExtensionDto } from './dto/query-deadline-extension.dto';
 import {
+  ActivityAction,
+  ActivityEntityType,
   ExtensionStatus,
+  NotificationType,
   ProjectMemberRole,
+  ReferenceType,
   TaskStatus,
   UserRole,
+  UserStatus,
 } from '../../common/constants/system.constant';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
+import { NotificationsService } from '../notifications/notifications.service';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
+import { User } from '../users/entities/user.entity';
+import { compareDateStrings } from '../../common/utils/date.util';
 
 @Injectable()
 export class DeadlineExtensionsService {
-  private readonly logger = new Logger(DeadlineExtensionsService.name);
-
   constructor(
     @InjectRepository(DeadlineExtension)
     private readonly extensionRepository: Repository<DeadlineExtension>,
@@ -38,6 +44,8 @@ export class DeadlineExtensionsService {
     private readonly memberRepository: Repository<ProjectMember>,
     private readonly dataSource: DataSource,
     private readonly eventsGateway: EventsGateway,
+    private readonly notificationsService: NotificationsService,
+    private readonly activityLogsService: ActivityLogsService,
   ) {}
 
   /**
@@ -90,10 +98,7 @@ export class DeadlineExtensionsService {
     }
 
     // Kiểm tra ngày đề xuất phải sau ngày hạn hiện tại
-    const currentDueTime = new Date(task.dueDate).setHours(0, 0, 0, 0);
-    const proposedDueTime = new Date(dto.proposedDueDate).setHours(0, 0, 0, 0);
-
-    if (proposedDueTime <= currentDueTime) {
+    if (compareDateStrings(dto.proposedDueDate, task.dueDate) <= 0) {
       throw new BadRequestException(
         `Ngày đề xuất mới (${dto.proposedDueDate}) phải sau ngày hạn chót hiện tại (${task.dueDate})`,
       );
@@ -142,15 +147,92 @@ export class DeadlineExtensionsService {
       this.eventsGateway.emitToUser(task.project.managerId, 'deadline:requested', fullExtension);
     }
 
-    this.logger.log(
-      `Yêu cầu gia hạn #${fullExtension.id} cho Task #${taskId} được tạo bởi User #${currentUser.id}`,
-    );
+    // Ghi vết audit log
+    await this.activityLogsService.log({
+      userId: currentUser.id,
+      projectId: task.projectId,
+      action: ActivityAction.CREATE,
+      entityType: ActivityEntityType.EXTENSION,
+      entityId: fullExtension.id,
+      details: `Gửi đơn xin gia hạn công việc "${task.title}" sang ngày ${fullExtension.proposedDueDate}`,
+    });
+
+    // Gửi thông báo cho PM quản lý dự án (Quản lý chính)
+    if (task.project?.managerId && task.project.managerId !== currentUser.id) {
+      await this.notificationsService.create({
+        userId: task.project.managerId,
+        title: 'Yêu cầu gia hạn hạn chót',
+        content: `${currentUser.fullName} đã gửi đơn xin gia hạn công việc "${task.title}"`,
+        type: NotificationType.DEADLINE_REQUEST,
+        referenceType: ReferenceType.EXTENSION,
+        referenceId: fullExtension.id,
+        projectId: task.projectId,
+      });
+    }
+
+    // Gửi thông báo và phát realtime cho các Quản lý phụ (LEAD trong dự án)
+    const projectLeads = await this.memberRepository.find({
+      where: {
+        projectId: task.projectId,
+        roleInProject: ProjectMemberRole.LEAD,
+      },
+    });
+
+    for (const lead of projectLeads) {
+      if (
+        lead.userId !== currentUser.id &&
+        lead.userId !== task.project?.managerId
+      ) {
+        this.eventsGateway.emitToUser(
+          lead.userId,
+          'deadline:requested',
+          fullExtension,
+        );
+        await this.notificationsService.create({
+          userId: lead.userId,
+          title: 'Yêu cầu gia hạn hạn chót',
+          content: `${currentUser.fullName} đã gửi đơn xin gia hạn công việc "${task.title}"`,
+          type: NotificationType.DEADLINE_REQUEST,
+          referenceType: ReferenceType.EXTENSION,
+          referenceId: fullExtension.id,
+          projectId: task.projectId,
+        });
+      }
+    }
+
+    // Gửi thông báo và phát realtime cho toàn bộ Admin (Ban quản trị toàn quyền)
+    const activeAdmins = await this.dataSource.getRepository(User).find({
+      where: { role: UserRole.ADMIN, status: UserStatus.ACTIVE },
+      select: { id: true },
+    });
+
+    for (const admin of activeAdmins) {
+      if (
+        admin.id !== currentUser.id &&
+        admin.id !== task.project?.managerId
+      ) {
+        this.eventsGateway.emitToUser(
+          admin.id,
+          'deadline:requested',
+          fullExtension,
+        );
+        await this.notificationsService.create({
+          userId: admin.id,
+          title: 'Yêu cầu gia hạn hạn chót',
+          content: `${currentUser.fullName} đã gửi đơn xin gia hạn công việc "${task.title}" trong dự án ${task.project?.name}`,
+          type: NotificationType.DEADLINE_REQUEST,
+          referenceType: ReferenceType.EXTENSION,
+          referenceId: fullExtension.id,
+          projectId: task.projectId,
+        });
+      }
+    }
 
     return fullExtension;
   }
 
   /**
-   * Quản lý dự án (PM) hoặc Admin duyệt / từ chối yêu cầu gia hạn (Transaction)
+   * Quản lý dự án (Quản lý chính, Quản lý phụ LEAD) hoặc Admin duyệt / từ chối yêu cầu gia hạn (Transaction)
    */
   async review(
     id: number,
@@ -173,13 +255,26 @@ export class DeadlineExtensionsService {
       throw new BadRequestException('Yêu cầu gia hạn này đã được xem xét và xử lý trước đó');
     }
 
-    // Kiểm tra quyền: PM phụ trách dự án hoặc Quản trị viên
+    // Kiểm tra quyền: Admin, Quản lý chính (managerId), hoặc Quản lý phụ (LEAD trong dự án)
     const isManager = extension.task?.project?.managerId === currentUser.id;
     const isAdmin = currentUser.role === UserRole.ADMIN;
 
-    if (!isManager && !isAdmin) {
+    const projectId = extension.task?.projectId;
+    let isLead = false;
+    if (projectId) {
+      const membership = await this.memberRepository.findOne({
+        where: {
+          projectId,
+          userId: currentUser.id,
+          roleInProject: ProjectMemberRole.LEAD,
+        },
+      });
+      isLead = !!membership;
+    }
+
+    if (!isManager && !isAdmin && !isLead) {
       throw new ForbiddenException(
-        'Chỉ Quản trị viên hoặc Quản lý chính (LEAD) của dự án mới có quyền phê duyệt hoặc từ chối yêu cầu gia hạn',
+        'Chỉ Quản trị viên, Quản lý chính hoặc Quản lý phụ (LEAD) của dự án mới có quyền phê duyệt hoặc từ chối yêu cầu gia hạn',
       );
     }
 
@@ -229,9 +324,28 @@ export class DeadlineExtensionsService {
       reviewedExtension,
     );
 
-    this.logger.log(
-      `Yêu cầu gia hạn #${id} đã được ${dto.status} bởi User #${currentUser.id}`,
-    );
+    const isApproved = dto.status === ExtensionStatus.APPROVED;
+
+    // Ghi vết audit log
+    await this.activityLogsService.log({
+      userId: currentUser.id,
+      projectId: extension.task?.projectId,
+      action: isApproved ? ActivityAction.APPROVE : ActivityAction.REJECT,
+      entityType: ActivityEntityType.EXTENSION,
+      entityId: extension.id,
+      details: `${isApproved ? 'Phê duyệt' : 'Từ chối'} đơn xin gia hạn công việc "${extension.task?.title || ''}"`,
+    });
+
+    // Gửi thông báo cho người làm đơn (Requester)
+    await this.notificationsService.create({
+      userId: extension.requesterId,
+      title: isApproved ? 'Yêu cầu gia hạn được chấp thuận' : 'Yêu cầu gia hạn bị từ chối',
+      content: `Đơn xin gia hạn công việc "${extension.task?.title || ''}" của bạn đã được ${isApproved ? 'phê duyệt' : 'từ chối'} bởi ${currentUser.fullName}`,
+      type: isApproved ? NotificationType.DEADLINE_APPROVED : NotificationType.DEADLINE_REJECTED,
+      referenceType: ReferenceType.EXTENSION,
+      referenceId: extension.id,
+      projectId: extension.task?.projectId,
+    });
 
     return reviewedExtension;
   }
@@ -331,6 +445,91 @@ export class DeadlineExtensionsService {
       .innerJoinAndSelect('ext.requester', 'requester')
       .leftJoinAndSelect('ext.reviewer', 'reviewer')
       .where('ext.requesterId = :userId', { userId: currentUser.id });
+
+    if (query.status) {
+      qb.andWhere('ext.status = :status', { status: query.status });
+    }
+
+    qb.orderBy('ext.createdAt', 'DESC');
+    return qb.getMany();
+  }
+
+  /**
+   * Lấy tất cả yêu cầu gia hạn theo phạm vi quyền hạn (cho trang /extensions tập trung)
+   */
+  async findAll(
+    query: QueryDeadlineExtensionDto,
+    currentUser: AuthenticatedUser,
+  ): Promise<DeadlineExtension[]> {
+    const qb = this.extensionRepository
+      .createQueryBuilder('ext')
+      .innerJoinAndSelect('ext.task', 'task')
+      .leftJoinAndSelect('task.project', 'project')
+      .innerJoinAndSelect('ext.requester', 'requester')
+      .leftJoinAndSelect('ext.reviewer', 'reviewer');
+
+    if (currentUser.role === UserRole.ADMIN) {
+      if (query.projectId) {
+        qb.andWhere('task.projectId = :projectId', {
+          projectId: query.projectId,
+        });
+      }
+    } else {
+      // Tìm các dự án người dùng là Quản lý chính (managerId) hoặc Quản lý phụ (LEAD trong dự án)
+      const managedProjects = await this.projectRepository.find({
+        where: { managerId: currentUser.id },
+        select: { id: true },
+      });
+      const leadMemberships = await this.memberRepository.find({
+        where: {
+          userId: currentUser.id,
+          roleInProject: ProjectMemberRole.LEAD,
+        },
+        select: { projectId: true },
+      });
+      const reviewableProjectIds = Array.from(
+        new Set([
+          ...managedProjects.map((p) => p.id),
+          ...leadMemberships.map((m) => m.projectId),
+        ]),
+      );
+
+      if (reviewableProjectIds.length > 0) {
+        if (query.projectId) {
+          if (!reviewableProjectIds.includes(query.projectId)) {
+            // Lọc theo dự án không quản lý: chỉ lấy đơn do chính mình gửi
+            qb.andWhere(
+              'task.projectId = :projectId AND ext.requesterId = :userId',
+              {
+                projectId: query.projectId,
+                userId: currentUser.id,
+              },
+            );
+          } else {
+            qb.andWhere('task.projectId = :projectId', {
+              projectId: query.projectId,
+            });
+          }
+        } else {
+          // Lấy tất cả yêu cầu trong các dự án quản lý/LEAD, HOẶC do chính mình gửi
+          qb.andWhere(
+            '(task.projectId IN (:...reviewableProjectIds) OR ext.requesterId = :userId)',
+            {
+              reviewableProjectIds,
+              userId: currentUser.id,
+            },
+          );
+        }
+      } else {
+        // Chỉ là thành viên thông thường không có quyền quản lý/LEAD: chỉ lấy đơn của chính mình
+        qb.andWhere('ext.requesterId = :userId', { userId: currentUser.id });
+        if (query.projectId) {
+          qb.andWhere('task.projectId = :projectId', {
+            projectId: query.projectId,
+          });
+        }
+      }
+    }
 
     if (query.status) {
       qb.andWhere('ext.status = :status', { status: query.status });

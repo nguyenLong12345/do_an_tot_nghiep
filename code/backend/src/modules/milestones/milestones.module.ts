@@ -7,9 +7,12 @@ import { Roadmap } from '../roadmaps/entities/roadmap.entity';
 import { MilestonesService } from './milestones.service';
 import { MilestonesController } from './milestones.controller';
 
+import { ActivityLogsModule } from '../activity-logs/activity-logs.module';
+
 @Module({
   imports: [
     TypeOrmModule.forFeature([Milestone, Project, ProjectMember, Roadmap]),
+    ActivityLogsModule,
   ],
   controllers: [MilestonesController],
   providers: [MilestonesService],

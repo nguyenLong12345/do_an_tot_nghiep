@@ -11,6 +11,7 @@ import {
 } from 'antd';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
+import { useTranslation } from 'react-i18next';
 import { milestoneService } from '../../../services/milestone.service';
 import {
   MilestoneStatus,
@@ -46,6 +47,7 @@ export const MilestoneFormModal: React.FC<MilestoneFormModalProps> = ({
   initialData,
   defaultRoadmapId,
 }) => {
+  const { t } = useTranslation();
   const [form] = Form.useForm<MilestoneFormValues>();
   const [loading, setLoading] = useState(false);
   const isEdit = Boolean(initialData);
@@ -84,7 +86,7 @@ export const MilestoneFormModal: React.FC<MilestoneFormModalProps> = ({
           status: values.status,
         };
         await milestoneService.updateMilestone(initialData.id, payload);
-        message.success('Cập nhật cột mốc bàn giao thành công');
+        message.success(t('roadmap.form_milestone.update_success'));
       } else {
         const payload: CreateMilestonePayload = {
           title: values.title.trim(),
@@ -94,13 +96,13 @@ export const MilestoneFormModal: React.FC<MilestoneFormModalProps> = ({
           status: values.status,
         };
         await milestoneService.createMilestone(projectId, payload);
-        message.success('Tạo mới cột mốc bàn giao thành công');
+        message.success(t('roadmap.form_milestone.create_success'));
       }
       onSuccess();
     } catch (err: unknown) {
       const errorMsg =
         (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || 'Có lỗi xảy ra khi lưu cột mốc';
+          ?.message || t('common.error_occurred');
       message.error(errorMsg);
     } finally {
       setLoading(false);
@@ -109,64 +111,63 @@ export const MilestoneFormModal: React.FC<MilestoneFormModalProps> = ({
 
   return (
     <Modal
-      title={isEdit ? 'Chỉnh Sửa Cột Mốc Bàn Giao' : 'Thêm Cột Mốc Bàn Giao Mới'}
+      title={isEdit ? t('roadmap.form_milestone.edit_title') : t('roadmap.form_milestone.create_title')}
       open={open}
       onCancel={onCancel}
       onOk={() => form.submit()}
       confirmLoading={loading}
-      okText={isEdit ? 'Lưu Thay Đổi' : 'Tạo Cột Mốc'}
-      cancelText="Hủy"
+      okText={isEdit ? t('projects.form.submit_update') : t('projects.form.submit_create')}
+      cancelText={t('common.cancel')}
       width={560}
       destroyOnClose
     >
       <Form
         form={form}
         layout="vertical"
-        requiredMark={false}
         onFinish={handleSubmit}
         style={{ marginTop: 16 }}
       >
         <Form.Item
-          label="Tiêu đề cột mốc"
+          label={t('roadmap.form_milestone.title_label')}
           name="title"
-          rules={[{ required: true, message: 'Vui lòng nhập tiêu đề cột mốc' }]}
+          rules={[{ required: true, message: t('roadmap.form_milestone.title_required') }]}
         >
-          <Input placeholder="Ví dụ: Hoàn thành kiểm thử UAT Sprint 1" />
+          <Input placeholder={t('roadmap.form_milestone.title_placeholder')} />
         </Form.Item>
 
-        <Form.Item label="Mô tả tiêu chí nghiệm thu" name="description">
+        <Form.Item label={t('roadmap.form_milestone.desc_label')} name="description">
           <TextArea
             rows={3}
-            placeholder="Mô tả chi tiết các sản phẩm, tính năng cần bàn giao..."
+            placeholder={t('roadmap.form_milestone.desc_placeholder')}
           />
         </Form.Item>
 
         <Row gutter={16}>
           <Col span={12}>
             <Form.Item
-              label="Hạn bàn giao (Deadline)"
+              label={t('roadmap.form_milestone.due_date_label')}
               name="dueDate"
-              rules={[{ required: true, message: 'Vui lòng chọn hạn bàn giao' }]}
+              rules={[{ required: true, message: t('roadmap.form_milestone.due_date_required') }]}
             >
               <DatePicker
                 style={{ width: '100%' }}
                 format="DD/MM/YYYY"
-                placeholder="Chọn ngày hạn chót"
+                placeholder={t('roadmap.form_milestone.due_date_placeholder')}
               />
             </Form.Item>
           </Col>
 
           <Col span={12}>
-            <Form.Item label="Trạng thái mốc" name="status">
+            <Form.Item label={t('roadmap.form_milestone.status_label')} name="status">
               <Select>
                 <Select.Option value={MilestoneStatus.PENDING}>
-                  Chưa bắt đầu
+                  {t('common.status.todo')}
                 </Select.Option>
                 <Select.Option value={MilestoneStatus.IN_PROGRESS}>
-                  Đang thực hiện
+                  {t('common.status.in_progress')}
                 </Select.Option>
                 <Select.Option value={MilestoneStatus.COMPLETED}>
-                  Đã hoàn thành
+                  {t('common.status.completed')}
                 </Select.Option>
               </Select>
             </Form.Item>

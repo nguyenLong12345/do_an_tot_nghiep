@@ -23,9 +23,6 @@ export class Project {
   @Column({ type: 'varchar', length: 255 })
   name: string;
 
-  @Column({ type: 'varchar', length: 50, unique: true })
-  code: string;
-
   @Column({ type: 'text', nullable: true })
   description?: string;
 
@@ -37,10 +34,10 @@ export class Project {
   status: ProjectStatus;
 
   @Column({ name: 'start_date', type: 'date', nullable: true })
-  startDate?: string;
+  startDate?: string | null;
 
   @Column({ name: 'due_date', type: 'date', nullable: true })
-  dueDate?: string;
+  dueDate?: string | null;
 
   @Column({ name: 'manager_id', type: 'int', unsigned: true })
   managerId: number;

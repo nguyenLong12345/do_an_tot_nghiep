@@ -30,7 +30,6 @@ export interface ProjectMember {
 export interface Project {
   id: number;
   name: string;
-  code: string;
   description?: string;
   status: ProjectStatus;
   startDate?: string;
@@ -45,7 +44,6 @@ export interface Project {
 
 export interface CreateProjectPayload {
   name: string;
-  code: string;
   description?: string;
   status?: ProjectStatus;
   startDate?: string;
@@ -55,11 +53,10 @@ export interface CreateProjectPayload {
 
 export interface UpdateProjectPayload {
   name?: string;
-  code?: string;
   description?: string;
   status?: ProjectStatus;
-  startDate?: string;
-  dueDate?: string;
+  startDate?: string | null;
+  dueDate?: string | null;
   managerId?: number;
 }
 

@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  BadRequestException,
   Logger,
   OnApplicationBootstrap,
 } from '@nestjs/common';
@@ -19,7 +20,12 @@ import {
   SYSTEM_CONSTANTS,
   UserRole,
   UserStatus,
+  Gender,
+  ActivityAction,
+  ActivityEntityType,
 } from '../../common/constants/system.constant';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
+import { compareDateStrings, getLocalDateString } from '../../common/utils/date.util';
 
 export interface PaginatedResult<T> {
   data: T[];
@@ -38,6 +44,7 @@ export class UsersService implements OnApplicationBootstrap {
   constructor(
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
+    private readonly activityLogsService: ActivityLogsService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -47,7 +54,6 @@ export class UsersService implements OnApplicationBootstrap {
   private async seedInitialUsers(): Promise<void> {
     const count = await this.userRepository.count();
     if (count === 0) {
-      this.logger.log('Cơ sở dữ liệu người dùng trống. Đang khởi tạo tài khoản mẫu...');
       const salt = await bcrypt.genSalt(SYSTEM_CONSTANTS.DEFAULT_SALT_ROUNDS);
 
       const adminPassword = await bcrypt.hash('Admin@123456', salt);
@@ -62,6 +68,9 @@ export class UsersService implements OnApplicationBootstrap {
           phone: '0901234567',
           role: UserRole.ADMIN,
           status: UserStatus.ACTIVE,
+          department: 'Ban Quản Trị',
+          position: 'Giám đốc hệ thống',
+          gender: Gender.MALE,
         },
         {
           email: 'pm@htqlcv.com',
@@ -70,6 +79,9 @@ export class UsersService implements OnApplicationBootstrap {
           phone: '0902345678',
           role: UserRole.PM,
           status: UserStatus.ACTIVE,
+          department: 'Phòng Quản Lý Dự Án',
+          position: 'Trưởng ban dự án (PM)',
+          gender: Gender.MALE,
         },
         {
           email: 'member@htqlcv.com',
@@ -78,13 +90,15 @@ export class UsersService implements OnApplicationBootstrap {
           phone: '0903456789',
           role: UserRole.MEMBER,
           status: UserStatus.ACTIVE,
+          department: 'Phòng Kỹ Thuật & Công Nghệ',
+          position: 'Kỹ sư phần mềm Fullstack',
+          gender: Gender.MALE,
         },
       ]);
-      this.logger.log('Đã tạo thành công 3 tài khoản mặc định: Admin, PM, Member.');
     }
   }
 
-  async create(createUserDto: CreateUserDto): Promise<User> {
+  async create(createUserDto: CreateUserDto, performedById?: number): Promise<User> {
     const existing = await this.findByEmail(createUserDto.email);
     if (existing) {
       throw new ConflictException('Email đã tồn tại trong hệ thống');
@@ -102,6 +116,17 @@ export class UsersService implements OnApplicationBootstrap {
     });
 
     const savedUser = await this.userRepository.save(user);
+
+    if (performedById) {
+      await this.activityLogsService.log({
+        userId: performedById,
+        action: ActivityAction.CREATE,
+        entityType: ActivityEntityType.USER,
+        entityId: savedUser.id,
+        details: `Tạo tài khoản người dùng mới: ${savedUser.fullName} (${savedUser.email}) với vai trò ${savedUser.role}`,
+      });
+    }
+
     return this.findOne(savedUser.id);
   }
 
@@ -179,16 +204,61 @@ export class UsersService implements OnApplicationBootstrap {
       .getOne();
   }
 
-  async update(id: number, updateUserDto: UpdateUserDto): Promise<User> {
+  async update(
+    id: number,
+    updateUserDto: UpdateUserDto,
+    performedById?: number,
+  ): Promise<User> {
+    if (
+      updateUserDto.dateOfBirth &&
+      compareDateStrings(updateUserDto.dateOfBirth, getLocalDateString()) > 0
+    ) {
+      throw new BadRequestException('Ngày sinh không được lớn hơn ngày hiện tại');
+    }
+
     const user = await this.findOne(id);
+    const oldRole = user.role;
     Object.assign(user, updateUserDto);
-    return this.userRepository.save(user);
+    const savedUser = await this.userRepository.save(user);
+
+    if (performedById) {
+      let details = `Cập nhật thông tin người dùng: ${savedUser.fullName} (${savedUser.email})`;
+      if (updateUserDto.role && updateUserDto.role !== oldRole) {
+        details = `Thay đổi vai trò nhân sự ${savedUser.fullName} từ ${oldRole} sang ${updateUserDto.role}`;
+      }
+      await this.activityLogsService.log({
+        userId: performedById,
+        action: ActivityAction.UPDATE,
+        entityType: ActivityEntityType.USER,
+        entityId: savedUser.id,
+        details,
+      });
+    }
+
+    return savedUser;
   }
 
-  async updateStatus(id: number, updateStatusDto: UpdateStatusDto): Promise<User> {
+  async updateStatus(
+    id: number,
+    updateStatusDto: UpdateStatusDto,
+    performedById?: number,
+  ): Promise<User> {
     const user = await this.findOne(id);
     user.status = updateStatusDto.status;
-    return this.userRepository.save(user);
+    const savedUser = await this.userRepository.save(user);
+
+    if (performedById) {
+      const isUnlock = updateStatusDto.status === UserStatus.ACTIVE;
+      await this.activityLogsService.log({
+        userId: performedById,
+        action: isUnlock ? ActivityAction.UNLOCK : ActivityAction.LOCK,
+        entityType: ActivityEntityType.USER,
+        entityId: savedUser.id,
+        details: `${isUnlock ? 'Mở khóa' : 'Khóa'} tài khoản người dùng: ${savedUser.fullName} (${savedUser.email})`,
+      });
+    }
+
+    return savedUser;
   }
 
   async setResetPasswordToken(

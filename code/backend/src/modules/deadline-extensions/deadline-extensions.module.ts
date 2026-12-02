@@ -7,6 +7,9 @@ import { ProjectMember } from '../project-members/entities/project-member.entity
 import { DeadlineExtensionsService } from './deadline-extensions.service';
 import { DeadlineExtensionsController } from './deadline-extensions.controller';
 
+import { NotificationsModule } from '../notifications/notifications.module';
+import { ActivityLogsModule } from '../activity-logs/activity-logs.module';
+
 @Module({
   imports: [
     TypeOrmModule.forFeature([
@@ -15,6 +18,8 @@ import { DeadlineExtensionsController } from './deadline-extensions.controller';
       Project,
       ProjectMember,
     ]),
+    NotificationsModule,
+    ActivityLogsModule,
   ],
   controllers: [DeadlineExtensionsController],
   providers: [DeadlineExtensionsService],

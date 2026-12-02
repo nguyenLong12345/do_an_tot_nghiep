@@ -1,5 +1,6 @@
 import React from 'react';
 import { Tag, Badge } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { UserStatus } from '../../types/auth';
 
 interface StatusTagProps {
@@ -8,9 +9,10 @@ interface StatusTagProps {
 }
 
 export const StatusTag: React.FC<StatusTagProps> = ({ status, text }) => {
+  const { t } = useTranslation();
   const isUserActive = status === UserStatus.ACTIVE;
   const displayText =
-    text || (isUserActive ? 'Hoạt động' : 'Đã khóa');
+    text || (isUserActive ? t('common.status.active') : t('common.status.inactive'));
 
   return (
     <Tag

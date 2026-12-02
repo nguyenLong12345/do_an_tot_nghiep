@@ -22,6 +22,7 @@ import {
   HistoryOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { useTranslation } from 'react-i18next';
 import { TaskStatus, type Task } from '../../../types/task';
 import type { TaskComment } from '../../../types/comment';
 import {
@@ -66,6 +67,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
   canEdit = false,
   canDelete = false,
 }) => {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const socket = useSocket();
 
@@ -138,8 +140,8 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
           setComments(res.data);
         }
       })
-      .catch((err) => {
-        console.error('Không thể tải bình luận:', err);
+      .catch(() => {
+        // Bỏ qua lỗi ngầm khi tải bình luận
       })
       .finally(() => {
         if (isMounted) setCommentsLoading(false);
@@ -153,8 +155,8 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
           setExtensions(res.data);
         }
       })
-      .catch((err) => {
-        console.error('Không thể tải lịch sử gia hạn:', err);
+      .catch(() => {
+        // Bỏ qua lỗi ngầm khi tải lịch sử gia hạn
       });
 
     // 3. Tham gia phòng Socket theo Task
@@ -239,10 +241,10 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
           if (prev.some((c) => c.id === res.data.id)) return prev;
           return [...prev, res.data];
         });
-        message.success('Đã gửi bình luận');
+        message.success(t('tasks.detail.send_comment_btn', { defaultValue: 'Đã gửi bình luận' }));
       }
     } catch {
-      message.error('Gửi bình luận thất bại. Vui lòng thử lại!');
+      message.error(t('common.error_occurred'));
       throw new Error('Create comment failed');
     }
   };
@@ -254,10 +256,10 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
         setComments((prev) =>
           prev.map((c) => (c.id === id ? res.data : c)),
         );
-        message.success('Đã cập nhật bình luận');
+        message.success(t('common.update_success', { defaultValue: 'Đã cập nhật bình luận' }));
       }
     } catch {
-      message.error('Cập nhật bình luận thất bại!');
+      message.error(t('common.error_occurred'));
       throw new Error('Update comment failed');
     }
   };
@@ -266,9 +268,9 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
     try {
       await commentService.deleteComment(id);
       setComments((prev) => prev.filter((c) => c.id !== id));
-      message.success('Đã xóa bình luận');
+      message.success(t('common.delete_success', { defaultValue: 'Đã xóa bình luận' }));
     } catch {
-      message.error('Xóa bình luận thất bại!');
+      message.error(t('common.error_occurred'));
       throw new Error('Delete comment failed');
     }
   };
@@ -309,7 +311,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
       <Modal
         title={
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ fontSize: 16, fontWeight: 600 }}>Chi Tiết Công Việc</span>
+            <span style={{ fontSize: 16, fontWeight: 600 }}>{t('tasks.detail.title')}</span>
           </div>
         }
         open={open}
@@ -321,21 +323,21 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
               icon={<FieldTimeOutlined />}
               onClick={() => setIsRequestModalOpen(true)}
             >
-              Xin Gia Hạn Deadline
+              {t('tasks.detail.request_extension_btn')}
             </Button>
           ),
           effectiveCanDelete && (
             <Popconfirm
               key="delete"
-              title="Xác nhận xóa công việc"
-              description="Bạn có chắc muốn xóa công việc này vĩnh viễn?"
+              title={t('tasks.detail.confirm_delete_title')}
+              description={t('tasks.detail.confirm_delete_desc')}
               onConfirm={() => onDelete && onDelete(task.id)}
-              okText="Xóa"
-              cancelText="Hủy"
+              okText={t('common.confirm')}
+              cancelText={t('common.cancel')}
               okButtonProps={{ danger: true }}
             >
               <Button danger icon={<DeleteOutlined />}>
-                Xóa
+                {t('tasks.detail.delete_btn')}
               </Button>
             </Popconfirm>
           ),
@@ -346,11 +348,11 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
               icon={<EditOutlined />}
               onClick={() => onEdit && onEdit(task)}
             >
-              Chỉnh Sửa
+              {t('tasks.detail.edit_btn')}
             </Button>
           ),
           <Button key="close" onClick={onClose}>
-            Đóng
+            {t('tasks.detail.close_btn')}
           </Button>,
         ]}
         width={760}
@@ -367,7 +369,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
               <TaskPriorityTag priority={task.priority} />
               {isOverdue && (
                 <Tag color="error" style={{ borderRadius: 12 }}>
-                  Đã quá hạn
+                  {t('tasks.detail.overdue_tag')}
                 </Tag>
               )}
             </Space>
@@ -379,17 +381,17 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
               type="warning"
               showIcon
               icon={<ClockCircleOutlined />}
-              message="Yêu cầu xin gia hạn deadline đang chờ Quản lý phê duyệt"
+              message={t('tasks.detail.pending_alert_title')}
               description={
                 <div style={{ marginTop: 4 }}>
                   <div>
-                    Đề xuất hạn mới:{' '}
+                    {t('tasks.detail.proposed_date')}{' '}
                     <Text strong style={{ color: '#b45309' }}>
                       {dayjs(pendingExtension.proposedDueDate).format('DD/MM/YYYY')}
                     </Text>
                   </div>
                   <div style={{ marginTop: 2 }}>
-                    Lý do: <Text italic>"{pendingExtension.reason}"</Text>
+                    {t('tasks.detail.reason')} <Text italic>"{pendingExtension.reason}"</Text>
                   </div>
                   {isManagerOrAdmin && (
                     <div style={{ marginTop: 8 }}>
@@ -401,7 +403,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                           setIsReviewModalOpen(true);
                         }}
                       >
-                        Xét Duyệt Yêu Cầu Này
+                        {t('tasks.detail.review_button')}
                       </Button>
                     </div>
                   )}
@@ -418,7 +420,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
             column={{ xs: 1, sm: 2 }}
             style={{ marginBottom: 16 }}
           >
-            <Descriptions.Item label="Người thực hiện">
+            <Descriptions.Item label={t('tasks.detail.assignee')}>
               {task.assignees && task.assignees.length > 0 ? (
                 <Space direction="vertical" size={8} style={{ width: '100%' }}>
                   {task.assignees.map((assignee) => (
@@ -441,11 +443,11 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                   size="small"
                 />
               ) : (
-                <Text type="secondary">Chưa giao cho ai</Text>
+                <Text type="secondary">{t('tasks.detail.unassigned')}</Text>
               )}
             </Descriptions.Item>
 
-            <Descriptions.Item label="Người tạo việc">
+            <Descriptions.Item label={t('tasks.detail.creator')}>
               {task.creator ? (
                 <UserAvatar
                   fullName={task.creator.fullName}
@@ -459,18 +461,18 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
               )}
             </Descriptions.Item>
 
-            <Descriptions.Item label="Ngày bắt đầu">
+            <Descriptions.Item label={t('tasks.detail.start_date')}>
               <Space size={6}>
                 <CalendarOutlined style={{ color: '#64748b' }} />
                 <span>
                   {task.startDate
                     ? dayjs(task.startDate).format('DD/MM/YYYY')
-                    : 'Chưa đặt'}
+                    : t('tasks.detail.not_set')}
                 </span>
               </Space>
             </Descriptions.Item>
 
-            <Descriptions.Item label="Hạn hoàn thành">
+            <Descriptions.Item label={t('tasks.detail.due_date')}>
               <Space size={6}>
                 <ClockCircleOutlined
                   style={{ color: isOverdue ? '#dc2626' : '#64748b' }}
@@ -483,13 +485,13 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                 >
                   {currentDueDate
                     ? dayjs(currentDueDate).format('DD/MM/YYYY')
-                    : 'Chưa đặt'}
+                    : t('tasks.detail.not_set')}
                 </span>
               </Space>
             </Descriptions.Item>
 
             {task.completedAt && (
-              <Descriptions.Item label="Thời điểm hoàn thành" span={2}>
+              <Descriptions.Item label={t('tasks.detail.completed_at')} span={2}>
                 <Space size={6}>
                   <CheckCircleOutlined style={{ color: '#16a34a' }} />
                   <span style={{ color: '#16a34a', fontWeight: 500 }}>
@@ -499,11 +501,11 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
               </Descriptions.Item>
             )}
 
-            <Descriptions.Item label="Ngày tạo hệ thống">
+            <Descriptions.Item label={t('tasks.detail.created_at')}>
               {dayjs(task.createdAt).format('HH:mm - DD/MM/YYYY')}
             </Descriptions.Item>
 
-            <Descriptions.Item label="Cập nhật gần nhất">
+            <Descriptions.Item label={t('tasks.detail.updated_at')}>
               {dayjs(task.updatedAt).format('HH:mm - DD/MM/YYYY')}
             </Descriptions.Item>
           </Descriptions>
@@ -511,7 +513,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
           {/* Mô tả công việc */}
           <div style={{ marginTop: 12 }}>
             <Text strong style={{ fontSize: 13, color: '#334155', display: 'block', marginBottom: 6 }}>
-              Mô Tả Công Việc:
+              {t('tasks.detail.description')}
             </Text>
             <div
               style={{
@@ -529,7 +531,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                   whiteSpace: 'pre-wrap',
                 }}
               >
-                {task.description || 'Chưa có mô tả chi tiết cho công việc này.'}
+                {task.description || t('tasks.detail.no_desc')}
               </Paragraph>
             </div>
           </div>
@@ -545,7 +547,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                     label: (
                       <Space size={6}>
                         <HistoryOutlined />
-                        <span>Lịch sử xin gia hạn deadline ({extensions.length})</span>
+                        <span>{t('tasks.detail.extension_history_title', { count: extensions.length })}</span>
                       </Space>
                     ),
                     children: (
@@ -570,7 +572,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                             >
                               <Space size={8}>
                                 <Text strong style={{ fontSize: 13 }}>
-                                  Đề xuất đến: {dayjs(ext.proposedDueDate).format('DD/MM/YYYY')}
+                                  {t('tasks.detail.proposed_to')} {dayjs(ext.proposedDueDate).format('DD/MM/YYYY')}
                                 </Text>
                                 <ExtensionStatusTag status={ext.status} />
                               </Space>
@@ -579,7 +581,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                               </Text>
                             </div>
                             <div style={{ fontSize: 12, color: '#475569', marginBottom: 4 }}>
-                              Lý do: {ext.reason}
+                              {t('tasks.detail.reason')} {ext.reason}
                             </div>
                             {ext.note && (
                               <div
@@ -591,7 +593,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                                   borderRadius: 4,
                                 }}
                               >
-                                Phản hồi PM: {ext.note}
+                                {t('tasks.detail.pm_feedback')} {ext.note}
                               </div>
                             )}
                           </div>
@@ -614,7 +616,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
               }}
             >
               <Text strong style={{ fontSize: 14, color: '#0f172a' }}>
-                Trao Đổi & Bình Luận ({comments.length})
+                {t('tasks.detail.comments_heading', { count: comments.length })}
               </Text>
             </div>
 

@@ -23,18 +23,6 @@ export class UpdateProjectDto {
   name?: string;
 
   @ApiPropertyOptional({
-    example: 'PRJ-ERP-2026',
-    description: 'Mã định danh dự án',
-    maxLength: SYSTEM_CONSTANTS.MAX_PROJECT_CODE_LENGTH,
-  })
-  @IsOptional()
-  @IsString({ message: 'Mã dự án phải là chuỗi ký tự' })
-  @MaxLength(SYSTEM_CONSTANTS.MAX_PROJECT_CODE_LENGTH, {
-    message: `Mã dự án tối đa ${SYSTEM_CONSTANTS.MAX_PROJECT_CODE_LENGTH} ký tự`,
-  })
-  code?: string;
-
-  @ApiPropertyOptional({
     example: 'Cập nhật tài liệu kỹ thuật và thiết kế DB',
     description: 'Mô tả chi tiết dự án',
   })
@@ -52,19 +40,21 @@ export class UpdateProjectDto {
 
   @ApiPropertyOptional({
     example: '2026-10-01',
-    description: 'Ngày bắt đầu dự án (định dạng YYYY-MM-DD)',
+    description: 'Ngày bắt đầu dự án (định dạng YYYY-MM-DD hoặc null để xóa)',
+    nullable: true,
   })
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Ngày bắt đầu phải theo định dạng YYYY-MM-DD' })
-  startDate?: string;
+  startDate?: string | null;
 
   @ApiPropertyOptional({
     example: '2026-12-31',
-    description: 'Hạn hoàn thành dự án (định dạng YYYY-MM-DD)',
+    description: 'Hạn hoàn thành dự án (định dạng YYYY-MM-DD hoặc null để xóa)',
+    nullable: true,
   })
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Hạn hoàn thành phải theo định dạng YYYY-MM-DD' })
-  dueDate?: string;
+  dueDate?: string | null;
 
   @ApiPropertyOptional({
     example: 2,

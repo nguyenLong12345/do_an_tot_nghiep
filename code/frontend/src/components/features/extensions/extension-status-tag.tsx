@@ -5,6 +5,7 @@ import {
   CheckCircleOutlined,
   CloseCircleOutlined,
 } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
 import { ExtensionStatus } from '../../../types/extension';
 
 interface ExtensionStatusTagProps {
@@ -14,6 +15,8 @@ interface ExtensionStatusTagProps {
 export const ExtensionStatusTag: React.FC<ExtensionStatusTagProps> = ({
   status,
 }) => {
+  const { t } = useTranslation();
+
   switch (status) {
     case ExtensionStatus.PENDING:
       return (
@@ -22,7 +25,7 @@ export const ExtensionStatusTag: React.FC<ExtensionStatusTagProps> = ({
           icon={<ClockCircleOutlined />}
           style={{ borderRadius: 6, fontWeight: 500 }}
         >
-          Chờ phê duyệt
+          {t('common.status.pending')}
         </Tag>
       );
     case ExtensionStatus.APPROVED:
@@ -32,7 +35,7 @@ export const ExtensionStatusTag: React.FC<ExtensionStatusTagProps> = ({
           icon={<CheckCircleOutlined />}
           style={{ borderRadius: 6, fontWeight: 500 }}
         >
-          Đã chấp thuận
+          {t('common.status.approved')}
         </Tag>
       );
     case ExtensionStatus.REJECTED:
@@ -42,7 +45,7 @@ export const ExtensionStatusTag: React.FC<ExtensionStatusTagProps> = ({
           icon={<CloseCircleOutlined />}
           style={{ borderRadius: 6, fontWeight: 500 }}
         >
-          Đã từ chối
+          {t('common.status.rejected')}
         </Tag>
       );
     default:

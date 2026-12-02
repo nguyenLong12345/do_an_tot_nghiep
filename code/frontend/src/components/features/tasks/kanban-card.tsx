@@ -1,17 +1,21 @@
 import React from 'react';
-import { Card, Typography, Space, Dropdown, Button, Tooltip, Tag, Avatar } from 'antd';
+import { Card, Typography, Dropdown, Button, Tooltip, Tag, Avatar } from 'antd';
 import type { MenuProps } from 'antd';
 import {
   MoreOutlined,
   CalendarOutlined,
   CheckCircleFilled,
-  ClockCircleOutlined,
+  ClockCircleFilled,
+  ExclamationCircleFilled,
   ArrowRightOutlined,
 } from '@ant-design/icons';
 import { Draggable } from '@hello-pangea/dnd';
+import { useTranslation } from 'react-i18next';
+import dayjs from 'dayjs';
 import { TaskStatus, type Task } from '../../../types/task';
 import { TaskPriorityTag } from './task-priority-tag';
 import { UserAvatar } from '../../common/user-avatar';
+import { formatShortDate, getDaysDiffFromToday } from '../../../utils/date';
 
 const { Text } = Typography;
 
@@ -36,18 +40,21 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
   canEdit,
   onEdit,
   onDelete,
-  showProjectTag,
+  showProjectTag = true,
 }) => {
-  const isOverdue =
-    task.dueDate &&
-    task.status !== TaskStatus.DONE &&
-    new Date(task.dueDate).getTime() < new Date().setHours(0, 0, 0, 0);
+  const { t } = useTranslation();
+  const isDone = task.status === TaskStatus.DONE;
+
+  const diffDays = task.dueDate ? getDaysDiffFromToday(task.dueDate) : null;
+
+  const isOverdue = !isDone && diffDays !== null && diffDays < 0;
+  const isDueSoon = !isDone && diffDays !== null && diffDays >= 0 && diffDays <= 2;
 
   // Quick move items
   const statusOptions: { key: TaskStatus; label: string }[] = [
-    { key: TaskStatus.TODO, label: 'Chuyển sang Cần làm' },
-    { key: TaskStatus.IN_PROGRESS, label: 'Chuyển sang Đang thực hiện' },
-    { key: TaskStatus.DONE, label: 'Chuyển sang Hoàn thành' },
+    { key: TaskStatus.TODO, label: t('tasks.kanban.move_to', { status: t('common.status.todo') }) },
+    { key: TaskStatus.IN_PROGRESS, label: t('tasks.kanban.move_to', { status: t('common.status.in_progress') }) },
+    { key: TaskStatus.DONE, label: t('tasks.kanban.move_to', { status: t('common.status.done') }) },
   ];
 
   const menuItems: MenuProps['items'] = [
@@ -56,7 +63,7 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
           {
             key: 'move-group',
             type: 'group' as const,
-            label: 'Chuyển trạng thái nhanh',
+            label: t('tasks.kanban.quick_move'),
             children: statusOptions
               .filter((opt) => opt.key !== task.status)
               .map((opt) => ({
@@ -74,8 +81,8 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
       : []),
     {
       key: 'view',
-      label: 'Xem chi tiết',
-      onClick: (e) => {
+      label: t('tasks.kanban.view_details'),
+      onClick: (e: any) => {
         e.domEvent.stopPropagation();
         onClick(task);
       },
@@ -84,7 +91,7 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
       ? [
           {
             key: 'edit',
-            label: 'Chỉnh sửa',
+            label: t('tasks.kanban.edit_task'),
             onClick: (e: any) => {
               e.domEvent.stopPropagation();
               onEdit(task);
@@ -93,7 +100,7 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
           {
             key: 'delete',
             danger: true,
-            label: 'Xóa công việc',
+            label: t('tasks.kanban.delete_task'),
             onClick: (e: any) => {
               e.domEvent.stopPropagation();
               onDelete(task.id);
@@ -102,6 +109,13 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
         ]
       : []),
   ];
+
+  const assignees =
+    task.assignees && task.assignees.length > 0
+      ? task.assignees
+      : task.assignee
+        ? [task.assignee]
+        : [];
 
   return (
     <Draggable draggableId={String(task.id)} index={index}>
@@ -125,41 +139,47 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
                 ? '2px solid #2563eb'
                 : '1px solid #e2e8f0',
               boxShadow: snapshot.isDragging
-                ? '0 12px 24px -6px rgba(37,99,235,0.25)'
-                : '0 1px 3px 0 rgba(0,0,0,0.02)',
+                ? '0 10px 20px -4px rgba(37,99,235,0.2)'
+                : '0 1px 2px 0 rgba(0,0,0,0.03)',
               background: '#ffffff',
               transition: 'border 0.2s, box-shadow 0.2s',
             }}
             styles={{ body: { padding: '12px 14px' } }}
           >
-            {/* Header: ID, Priority, Quick Menu */}
+            {/* Top row: Project code & Action menu */}
             <div
               style={{
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                marginBottom: 8,
+                marginBottom: 6,
               }}
             >
-              <Space size={6} wrap>
-
-                {showProjectTag && task.project && (
-                  <Tag
-                    color="blue"
+              <div>
+                {showProjectTag && task.project ? (
+                  <span
                     style={{
-                      fontSize: 10,
-                      margin: 0,
-                      padding: '0 5px',
-                      lineHeight: '18px',
+                      fontSize: 11,
                       fontWeight: 600,
+                      color: '#1d4ed8',
+                      backgroundColor: '#eff6ff',
+                      border: '1px solid #bfdbfe',
+                      padding: '1px 6px',
                       borderRadius: 4,
+                      display: 'inline-block',
+                      maxWidth: 160,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
                     }}
+                    title={task.project.name}
                   >
-                    {task.project.code}
-                  </Tag>
+                    {task.project.name}
+                  </span>
+                ) : (
+                  <span />
                 )}
-                <TaskPriorityTag priority={task.priority} />
-              </Space>
+              </div>
 
               <Dropdown
                 menu={{ items: menuItems }}
@@ -169,9 +189,9 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
                 <Button
                   type="text"
                   size="small"
-                  icon={<MoreOutlined style={{ color: '#94a3b8' }} />}
+                  icon={<MoreOutlined style={{ color: '#94a3b8', fontSize: 16 }} />}
                   onClick={(e) => e.stopPropagation()}
-                  style={{ width: 22, height: 22, borderRadius: 4 }}
+                  style={{ width: 24, height: 24, borderRadius: 4 }}
                 />
               </Dropdown>
             </div>
@@ -181,8 +201,12 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
               strong
               style={{
                 fontSize: 13,
+                fontWeight: 600,
                 color: '#0f172a',
-                display: 'block',
+                display: '-webkit-box',
+                WebkitLineClamp: 2,
+                WebkitBoxOrient: 'vertical',
+                overflow: 'hidden',
                 lineHeight: 1.4,
                 marginBottom: 8,
               }}
@@ -190,23 +214,12 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
               {task.title}
             </Text>
 
-            {/* Description Preview (if any) */}
-            {task.description && (
-              <Text
-                type="secondary"
-                ellipsis
-                style={{
-                  fontSize: 12,
-                  color: '#64748b',
-                  display: 'block',
-                  marginBottom: 10,
-                }}
-              >
-                {task.description}
-              </Text>
-            )}
+            {/* Priority Tag */}
+            <div style={{ marginBottom: 10 }}>
+              <TaskPriorityTag priority={task.priority} />
+            </div>
 
-            {/* Footer: Assignee & Due Date */}
+            {/* Footer: Assignees & Deadline */}
             <div
               style={{
                 display: 'flex',
@@ -216,11 +229,12 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
                 borderTop: '1px solid #f1f5f9',
               }}
             >
+              {/* Left: Assignees */}
               <div>
-                {task.assignees && task.assignees.length > 0 ? (
+                {assignees.length > 0 ? (
                   <Avatar.Group
-                    maxCount={3}
-                    size={24}
+                    maxCount={2}
+                    size={22}
                     maxStyle={{
                       color: '#1e293b',
                       backgroundColor: '#e2e8f0',
@@ -228,7 +242,7 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
                       fontWeight: 600,
                     }}
                   >
-                    {task.assignees.map((assignee) => (
+                    {assignees.map((assignee) => (
                       <Tooltip
                         key={assignee.id}
                         title={`${assignee.fullName} (${assignee.email})`}
@@ -237,68 +251,66 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
                           fullName={assignee.fullName}
                           avatarUrl={assignee.avatarUrl}
                           role={assignee.role}
-                          size={24}
+                          size={22}
                           showName={false}
                         />
                       </Tooltip>
                     ))}
                   </Avatar.Group>
-                ) : task.assignee ? (
-                  <Tooltip
-                    title={`${task.assignee.fullName} (${task.assignee.email})`}
-                  >
-                    <UserAvatar
-                      fullName={task.assignee.fullName}
-                      avatarUrl={task.assignee.avatarUrl}
-                      role={task.assignee.role}
-                      size={24}
-                      showName={false}
-                    />
-                  </Tooltip>
                 ) : (
-                  <Text type="secondary" style={{ fontSize: 11 }}>
-                    Chưa phân công
+                  <Text type="secondary" style={{ fontSize: 11, color: '#94a3b8' }}>
+                    {t('tasks.kanban.unassigned')}
                   </Text>
                 )}
               </div>
 
+              {/* Right: Deadline */}
               <div>
-                {task.status === TaskStatus.DONE ? (
-                  <Tooltip title="Đã hoàn thành">
+                {isDone ? (
+                  <Tooltip title={t('common.status.done')}>
                     <Tag
                       color="success"
                       icon={<CheckCircleFilled />}
-                      style={{ fontSize: 11, margin: 0, borderRadius: 10 }}
+                      style={{ fontSize: 11, margin: 0, borderRadius: 10, padding: '0 6px' }}
                     >
-                      Xong
+                      {t('tasks.kanban.done_badge')}
                     </Tag>
                   </Tooltip>
                 ) : task.dueDate ? (
                   <Tooltip
                     title={
                       isOverdue
-                        ? 'Công việc đã quá hạn hoàn thành!'
-                        : `Hạn chót: ${new Date(task.dueDate).toLocaleDateString('vi-VN')}`
+                        ? t('tasks.kanban.overdue_tooltip')
+                        : isDueSoon
+                          ? t('tasks.kanban.due_soon_tooltip')
+                          : t('tasks.kanban.due_date_tooltip', {
+                              date: dayjs(task.dueDate).format('DD/MM/YYYY'),
+                            })
                     }
                   >
-                    <Tag
-                      color={isOverdue ? 'error' : 'default'}
-                      icon={
-                        isOverdue ? (
-                          <ClockCircleOutlined />
-                        ) : (
-                          <CalendarOutlined />
-                        )
-                      }
+                    <span
                       style={{
-                        fontSize: 11,
-                        margin: 0,
-                        borderRadius: 10,
-                        fontWeight: isOverdue ? 600 : 400,
+                        fontSize: 12,
+                        fontWeight: isOverdue || isDueSoon ? 600 : 400,
+                        color: isOverdue
+                          ? '#ef4444'
+                          : isDueSoon
+                            ? '#d97706'
+                            : '#64748b',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
                       }}
                     >
-                      {new Date(task.dueDate).toLocaleDateString('vi-VN')}
-                    </Tag>
+                      {isOverdue ? (
+                        <ClockCircleFilled style={{ color: '#ef4444', fontSize: 11 }} />
+                      ) : isDueSoon ? (
+                        <ExclamationCircleFilled style={{ color: '#f59e0b', fontSize: 11 }} />
+                      ) : (
+                        <CalendarOutlined style={{ color: '#94a3b8', fontSize: 11 }} />
+                      )}
+                      {formatShortDate(task.dueDate)}
+                    </span>
                   </Tooltip>
                 ) : null}
               </div>
@@ -309,3 +321,4 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
     </Draggable>
   );
 };
+export default KanbanCard;

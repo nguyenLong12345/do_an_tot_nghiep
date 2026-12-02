@@ -3,7 +3,6 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
-  Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -13,13 +12,19 @@ import { ProjectMember } from '../project-members/entities/project-member.entity
 import { EventsGateway } from '../events/events.gateway';
 import { CreateTaskCommentDto } from './dto/create-task-comment.dto';
 import { UpdateTaskCommentDto } from './dto/update-task-comment.dto';
-import { UserRole } from '../../common/constants/system.constant';
+import {
+  ActivityAction,
+  ActivityEntityType,
+  NotificationType,
+  ReferenceType,
+  UserRole,
+} from '../../common/constants/system.constant';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
+import { NotificationsService } from '../notifications/notifications.service';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 
 @Injectable()
 export class TaskCommentsService {
-  private readonly logger = new Logger(TaskCommentsService.name);
-
   constructor(
     @InjectRepository(TaskComment)
     private readonly commentRepository: Repository<TaskComment>,
@@ -28,6 +33,8 @@ export class TaskCommentsService {
     @InjectRepository(ProjectMember)
     private readonly memberRepository: Repository<ProjectMember>,
     private readonly eventsGateway: EventsGateway,
+    private readonly notificationsService: NotificationsService,
+    private readonly activityLogsService: ActivityLogsService,
   ) {}
 
   /**
@@ -183,7 +190,73 @@ export class TaskCommentsService {
       this.eventsGateway.emitToProject(task.projectId, 'comment:created', fullComment);
     }
 
-    this.logger.log(`Bình luận mới #${fullComment.id} được tạo trong Task #${taskId} bởi User #${currentUser.id}`);
+    // Ghi vết audit log
+    await this.activityLogsService.log({
+      userId: currentUser.id,
+      projectId: task.projectId,
+      action: ActivityAction.CREATE,
+      entityType: ActivityEntityType.COMMENT,
+      entityId: fullComment.id,
+      details: `Bình luận trong công việc "${task.title}"`,
+    });
+
+    // Nếu là phản hồi một bình luận cụ thể (Reply comment)
+    let parentCommentUserId: number | null = null;
+    if (dto.parentId) {
+      const parentComment = await this.commentRepository.findOne({
+        where: { id: dto.parentId },
+      });
+      if (parentComment) {
+        parentCommentUserId = parentComment.userId;
+        if (parentComment.userId !== currentUser.id) {
+          await this.notificationsService.create({
+            userId: parentComment.userId,
+            title: 'Phản hồi bình luận',
+            content: `${currentUser.fullName} đã trả lời bình luận của bạn trong công việc "${task.title}"`,
+            type: NotificationType.COMMENT_REPLIED,
+            referenceType: ReferenceType.TASK,
+            referenceId: task.id,
+            projectId: task.projectId,
+          });
+        }
+      }
+    }
+
+    // Thông báo cho người được phân công (assignee) nếu không phải người comment và chưa nhận phản hồi
+    if (
+      task.assigneeId &&
+      task.assigneeId !== currentUser.id &&
+      task.assigneeId !== parentCommentUserId
+    ) {
+      await this.notificationsService.create({
+        userId: task.assigneeId,
+        title: 'Bình luận mới trong công việc',
+        content: `${currentUser.fullName} đã bình luận vào công việc "${task.title}"`,
+        type: NotificationType.COMMENT_ADDED,
+        referenceType: ReferenceType.TASK,
+        referenceId: task.id,
+        projectId: task.projectId,
+      });
+    }
+
+    // Thông báo cho PM nếu PM không phải người comment, không phải assignee và chưa nhận phản hồi
+    if (
+      task.project?.managerId &&
+      task.project.managerId !== currentUser.id &&
+      task.project.managerId !== task.assigneeId &&
+      task.project.managerId !== parentCommentUserId
+    ) {
+      await this.notificationsService.create({
+        userId: task.project.managerId,
+        title: 'Bình luận mới trong công việc',
+        content: `${currentUser.fullName} đã bình luận vào công việc "${task.title}"`,
+        type: NotificationType.COMMENT_ADDED,
+        referenceType: ReferenceType.TASK,
+        referenceId: task.id,
+        projectId: task.projectId,
+      });
+    }
+
     return fullComment;
   }
 
@@ -288,7 +361,20 @@ export class TaskCommentsService {
     }
 
     const taskId = comment.taskId;
+    const taskTitle = comment.task?.title || '';
+    const projectId = comment.task?.projectId;
+
     await this.commentRepository.remove(comment);
+
+    // Ghi vết audit log
+    await this.activityLogsService.log({
+      userId: currentUser.id,
+      projectId,
+      action: ActivityAction.DELETE,
+      entityType: ActivityEntityType.COMMENT,
+      entityId: id,
+      details: `Xóa bình luận trong công việc "${taskTitle}"`,
+    });
 
     // Phát tín hiệu Socket.IO realtime
     this.eventsGateway.emitToTask(taskId, 'comment:deleted', { id, taskId });

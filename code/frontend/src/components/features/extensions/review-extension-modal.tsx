@@ -18,12 +18,14 @@ import {
   ClockCircleOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { useTranslation } from 'react-i18next';
 import { ExtensionStatus, type DeadlineExtension } from '../../../types/extension';
 import { extensionService } from '../../../services/extension.service';
 import { useAuth } from '../../../hooks/use-auth';
 import { UserRole } from '../../../types/auth';
 import { UserAvatar } from '../../common/user-avatar';
 import { ExtensionStatusTag } from './extension-status-tag';
+import { getErrorMessage } from '../../../utils/error';
 
 const { Text, Paragraph } = Typography;
 
@@ -42,21 +44,23 @@ export const ReviewExtensionModal: React.FC<ReviewExtensionModalProps> = ({
   extension,
   canReview: canReviewProp,
 }) => {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const [note, setNote] = useState('');
   const [loading, setLoading] = useState(false);
 
   if (!extension) return null;
 
-  // Quyền xét duyệt: Chỉ Quản trị viên (ADMIN) hoặc Quản lý chính (LEAD của dự án)
-  const isManagerOrAdmin = Boolean(
+  // Quyền xét duyệt: Quản trị viên (ADMIN), Quản lý dự án (PM/Quản lý chính), hoặc Quản lý phụ (LEAD)
+  const isManagerOrAdminOrLead = Boolean(
     user &&
       (user.role === UserRole.ADMIN ||
+        user.role === UserRole.PM ||
         (extension.task?.project &&
           extension.task.project.managerId === user.id)),
   );
   const canReview =
-    canReviewProp !== undefined ? canReviewProp : isManagerOrAdmin;
+    canReviewProp !== undefined ? canReviewProp : isManagerOrAdminOrLead;
 
   const handleReview = async (status: ExtensionStatus) => {
     try {
@@ -67,15 +71,13 @@ export const ReviewExtensionModal: React.FC<ReviewExtensionModalProps> = ({
       });
       message.success(
         status === ExtensionStatus.APPROVED
-          ? 'Đã phê duyệt gia hạn deadline thành công!'
-          : 'Đã từ chối yêu cầu gia hạn deadline.',
+          ? t('extensions.review_modal.approve_success')
+          : t('extensions.review_modal.reject_success'),
       );
       setNote('');
       onSuccess();
     } catch (error: any) {
-      message.error(
-        error.response?.data?.message || 'Xét duyệt yêu cầu thất bại. Vui lòng thử lại!',
-      );
+      message.error(getErrorMessage(error, t('common.error_occurred')));
     } finally {
       setLoading(false);
     }
@@ -97,8 +99,8 @@ export const ReviewExtensionModal: React.FC<ReviewExtensionModalProps> = ({
           </Tag>
           <span style={{ fontSize: 16, fontWeight: 600 }}>
             {canPerformAction
-              ? 'Xét Duyệt Yêu Cầu Gia Hạn Deadline'
-              : 'Chi Tiết Yêu Cầu Gia Hạn Deadline'}
+              ? t('extensions.review_modal.title_review')
+              : t('extensions.review_modal.title_detail')}
           </span>
         </div>
       }
@@ -108,7 +110,7 @@ export const ReviewExtensionModal: React.FC<ReviewExtensionModalProps> = ({
         canPerformAction
           ? [
               <Button key="cancel" onClick={onCancel} disabled={loading}>
-                Đóng
+                {t('extensions.review_modal.close_btn')}
               </Button>,
               <Button
                 key="reject"
@@ -117,7 +119,7 @@ export const ReviewExtensionModal: React.FC<ReviewExtensionModalProps> = ({
                 loading={loading}
                 onClick={() => handleReview(ExtensionStatus.REJECTED)}
               >
-                Từ Chối
+                {t('extensions.review_modal.reject_btn')}
               </Button>,
               <Button
                 key="approve"
@@ -127,12 +129,12 @@ export const ReviewExtensionModal: React.FC<ReviewExtensionModalProps> = ({
                 style={{ backgroundColor: '#16a34a', borderColor: '#16a34a' }}
                 onClick={() => handleReview(ExtensionStatus.APPROVED)}
               >
-                Chấp Thuận Gia Hạn
+                {t('extensions.review_modal.approve_btn')}
               </Button>,
             ]
           : [
               <Button key="close" type="primary" onClick={onCancel}>
-                Đóng
+                {t('extensions.review_modal.close_btn')}
               </Button>,
             ]
       }
@@ -146,13 +148,13 @@ export const ReviewExtensionModal: React.FC<ReviewExtensionModalProps> = ({
           column={1}
           style={{ marginBottom: 16 }}
         >
-          <Descriptions.Item label="Công việc liên quan">
+          <Descriptions.Item label={t('extensions.review_modal.task_label')}>
             <Text strong style={{ color: '#0f172a' }}>
-              {extension.task?.title || 'Công việc'}
+              {extension.task?.title || t('tasks.title')}
             </Text>
           </Descriptions.Item>
 
-          <Descriptions.Item label="Người gửi yêu cầu">
+          <Descriptions.Item label={t('extensions.review_modal.requester_label')}>
             {extension.requester ? (
               <UserAvatar
                 fullName={extension.requester.fullName}
@@ -166,7 +168,7 @@ export const ReviewExtensionModal: React.FC<ReviewExtensionModalProps> = ({
             )}
           </Descriptions.Item>
 
-          <Descriptions.Item label="Điều chỉnh thời hạn">
+          <Descriptions.Item label={t('extensions.review_modal.timeline_shift')}>
             <Space size={10} align="center">
               <Space size={4}>
                 <CalendarOutlined style={{ color: '#64748b' }} />
@@ -183,22 +185,22 @@ export const ReviewExtensionModal: React.FC<ReviewExtensionModalProps> = ({
 
               {currentDays > 0 && (
                 <Tag color="blue" style={{ borderRadius: 10, marginLeft: 4 }}>
-                  +{currentDays} ngày
+                  {t('extensions.days_diff', { days: currentDays })}
                 </Tag>
               )}
             </Space>
           </Descriptions.Item>
 
-          <Descriptions.Item label="Trạng thái hiện tại">
+          <Descriptions.Item label={t('extensions.review_modal.current_status')}>
             <ExtensionStatusTag status={extension.status} />
           </Descriptions.Item>
 
-          <Descriptions.Item label="Thời điểm gửi yêu cầu">
+          <Descriptions.Item label={t('extensions.review_modal.created_at')}>
             {dayjs(extension.createdAt).format('HH:mm - DD/MM/YYYY')}
           </Descriptions.Item>
 
           {extension.reviewer && (
-            <Descriptions.Item label="Người xét duyệt">
+            <Descriptions.Item label={t('extensions.review_modal.reviewer')}>
               <UserAvatar
                 fullName={extension.reviewer.fullName}
                 avatarUrl={extension.reviewer.avatarUrl}
@@ -212,7 +214,7 @@ export const ReviewExtensionModal: React.FC<ReviewExtensionModalProps> = ({
 
         <div style={{ marginBottom: 16 }}>
           <Text strong style={{ fontSize: 13, color: '#334155', display: 'block', marginBottom: 6 }}>
-            Lý Do Xin Gia Hạn Của Nhân Viên:
+            {t('extensions.review_modal.reason_heading')}
           </Text>
           <div
             style={{
@@ -232,7 +234,7 @@ export const ReviewExtensionModal: React.FC<ReviewExtensionModalProps> = ({
           canReview ? (
             <div>
               <Text strong style={{ fontSize: 13, color: '#334155', display: 'block', marginBottom: 6 }}>
-                Ý Kiến Phản Hồi / Ghi Chú Của Quản Lý:
+                {t('extensions.review_modal.feedback_heading')}
               </Text>
               <Input.TextArea
                 rows={3}
@@ -240,7 +242,7 @@ export const ReviewExtensionModal: React.FC<ReviewExtensionModalProps> = ({
                 showCount
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Nhập lý do phê duyệt/từ chối hoặc nhắc nhở tiến độ gửi tới nhân viên..."
+                placeholder={t('extensions.review_modal.feedback_placeholder')}
               />
             </div>
           ) : (
@@ -248,7 +250,7 @@ export const ReviewExtensionModal: React.FC<ReviewExtensionModalProps> = ({
               type="info"
               showIcon
               icon={<ClockCircleOutlined />}
-              message="Yêu cầu đang chờ quản lý xét duyệt"
+              message={t('extensions.review_modal.pending_alert')}
               style={{ marginTop: 12, borderRadius: 6 }}
             />
           )
@@ -256,7 +258,7 @@ export const ReviewExtensionModal: React.FC<ReviewExtensionModalProps> = ({
           extension.note && (
             <div>
               <Text strong style={{ fontSize: 13, color: '#334155', display: 'block', marginBottom: 6 }}>
-                Phản Hồi Của Quản Lý:
+                {t('extensions.review_modal.pm_response_heading')}
               </Text>
               <div
                 style={{
@@ -277,3 +279,4 @@ export const ReviewExtensionModal: React.FC<ReviewExtensionModalProps> = ({
     </Modal>
   );
 };
+export default ReviewExtensionModal;

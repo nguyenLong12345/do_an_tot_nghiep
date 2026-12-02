@@ -17,6 +17,10 @@ apiClient.interceptors.request.use(
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    const currentLang = localStorage.getItem('app_language') || 'vi';
+    if (config.headers) {
+      config.headers['Accept-Language'] = currentLang;
+    }
     return config;
   },
   (error: AxiosError) => Promise.reject(error),

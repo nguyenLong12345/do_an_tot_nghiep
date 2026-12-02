@@ -20,6 +20,12 @@ CREATE TABLE `users` (
     `full_name` VARCHAR(255) NOT NULL,
     `phone` VARCHAR(20) NULL,
     `avatar_url` VARCHAR(500) NULL,
+    `department` VARCHAR(100) NULL,
+    `position` VARCHAR(100) NULL,
+    `address` VARCHAR(255) NULL,
+    `date_of_birth` DATE NULL,
+    `gender` ENUM('MALE', 'FEMALE', 'OTHER') NULL,
+    `bio` TEXT NULL,
     `role` ENUM('ADMIN', 'PM', 'MEMBER') NOT NULL DEFAULT 'MEMBER',
     `status` ENUM('ACTIVE', 'INACTIVE') NOT NULL DEFAULT 'ACTIVE',
     `reset_password_token` VARCHAR(255) NULL,
@@ -36,7 +42,6 @@ DROP TABLE IF EXISTS `projects`;
 CREATE TABLE `projects` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `name` VARCHAR(255) NOT NULL,
-    `code` VARCHAR(50) NOT NULL,
     `description` TEXT NULL,
     `status` ENUM('PLANNING', 'IN_PROGRESS', 'COMPLETED', 'ON_HOLD', 'CANCELLED') NOT NULL DEFAULT 'PLANNING',
     `start_date` DATE NULL,
@@ -45,7 +50,6 @@ CREATE TABLE `projects` (
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uk_projects_code` (`code`),
     INDEX `idx_projects_status` (`status`),
     INDEX `idx_projects_manager` (`manager_id`),
     CONSTRAINT `fk_projects_manager` FOREIGN KEY (`manager_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT
@@ -78,7 +82,7 @@ CREATE TABLE `roadmaps` (
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
-    INDEX `idx_roadmaps_project` (`project_id`),
+    INDEX `idx_roadmaps_project` (`project_id`, `order_index`),
     CONSTRAINT `fk_roadmaps_project` FOREIGN KEY (`project_id`) REFERENCES `projects` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -95,7 +99,7 @@ CREATE TABLE `milestones` (
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
-    INDEX `idx_milestones_project` (`project_id`),
+    INDEX `idx_milestones_project_due` (`project_id`, `due_date`),
     INDEX `idx_milestones_roadmap` (`roadmap_id`),
     CONSTRAINT `fk_milestones_project` FOREIGN KEY (`project_id`) REFERENCES `projects` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_milestones_roadmap` FOREIGN KEY (`roadmap_id`) REFERENCES `roadmaps` (`id`) ON DELETE SET NULL
@@ -128,19 +132,33 @@ CREATE TABLE `tasks` (
     CONSTRAINT `fk_tasks_creator` FOREIGN KEY (`creator_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 6.1. Bảng task_assignees: Phân công nhiều người thực hiện cho 1 công việc
+DROP TABLE IF EXISTS `task_assignees`;
+CREATE TABLE `task_assignees` (
+    `task_id` INT UNSIGNED NOT NULL,
+    `user_id` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`task_id`, `user_id`),
+    INDEX `idx_task_assignees_user` (`user_id`),
+    CONSTRAINT `fk_task_assignees_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_task_assignees_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 7. Bảng task_comments: Bình luận trong công việc
 DROP TABLE IF EXISTS `task_comments`;
 CREATE TABLE `task_comments` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `task_id` INT UNSIGNED NOT NULL,
     `user_id` INT UNSIGNED NOT NULL,
+    `parent_id` INT UNSIGNED NULL,
     `content` TEXT NOT NULL,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     INDEX `idx_comments_task` (`task_id`),
+    INDEX `idx_comments_parent` (`parent_id`),
     CONSTRAINT `fk_comments_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`) ON DELETE CASCADE,
-    CONSTRAINT `fk_comments_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+    CONSTRAINT `fk_comments_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_comments_parent` FOREIGN KEY (`parent_id`) REFERENCES `task_comments` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 8. Bảng deadline_extensions: Yêu cầu gia hạn deadline
@@ -171,30 +189,42 @@ CREATE TABLE `deadline_extensions` (
 DROP TABLE IF EXISTS `notifications`;
 CREATE TABLE `notifications` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
-    `recipient_id` INT UNSIGNED NOT NULL,
+    `user_id` INT UNSIGNED NOT NULL,
+    `sender_id` INT UNSIGNED NULL,
     `title` VARCHAR(255) NOT NULL,
     `content` TEXT NOT NULL,
     `type` ENUM(
         'TASK_CREATED',
         'TASK_ASSIGNED',
+        'TASK_UPDATED',
         'TASK_STATUS_CHANGED',
         'DEADLINE_CHANGED',
         'DEADLINE_REQUEST',
         'DEADLINE_APPROVED',
         'DEADLINE_REJECTED',
         'COMMENT_ADDED',
-        'PROJECT_ADDED',
+        'COMMENT_REPLIED',
+        'PROJECT_MEMBER_ADDED',
+        'PROJECT_MEMBER_REMOVED',
         'PROJECT_UPDATED',
+        'FILE_UPLOADED',
+        'TASK_OVERDUE',
         'SYSTEM'
-    ) NOT NULL,
-    `reference_type` ENUM('TASK', 'PROJECT', 'EXTENSION', 'SYSTEM') NULL,
+    ) NOT NULL DEFAULT 'SYSTEM',
+    `reference_type` ENUM('TASK', 'PROJECT', 'EXTENSION', 'SYSTEM') NOT NULL DEFAULT 'SYSTEM',
     `reference_id` INT UNSIGNED NULL,
+    `project_id` INT UNSIGNED NULL,
     `is_read` BOOLEAN NOT NULL DEFAULT FALSE,
     `read_at` TIMESTAMP NULL,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
-    INDEX `idx_notifications_user_read` (`recipient_id`, `is_read`, `created_at`),
-    CONSTRAINT `fk_notifications_recipient` FOREIGN KEY (`recipient_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+    INDEX `idx_notifications_user_read` (`user_id`, `is_read`),
+    INDEX `idx_notifications_user_created` (`user_id`, `created_at`),
+    INDEX `idx_notifications_sender` (`sender_id`),
+    INDEX `idx_notifications_project` (`project_id`),
+    CONSTRAINT `fk_notifications_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_notifications_sender` FOREIGN KEY (`sender_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+    CONSTRAINT `fk_notifications_project` FOREIGN KEY (`project_id`) REFERENCES `projects` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 10. Bảng activity_logs: Nhật ký kiểm toán hệ thống (Audit Trail)
@@ -203,17 +233,18 @@ CREATE TABLE `activity_logs` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `user_id` INT UNSIGNED NOT NULL,
     `project_id` INT UNSIGNED NULL,
-    `action` ENUM('CREATE', 'UPDATE', 'DELETE', 'STATUS_CHANGE', 'ASSIGN', 'APPROVE', 'REJECT') NOT NULL,
-    `entity_type` ENUM('PROJECT', 'TASK', 'EXTENSION', 'MEMBER', 'COMMENT', 'ROADMAP', 'MILESTONE', 'USER', 'FILE') NOT NULL,
+    `action` ENUM('CREATE', 'UPDATE', 'DELETE', 'STATUS_CHANGE', 'ASSIGN', 'APPROVE', 'REJECT', 'LOGIN', 'LOCK', 'UNLOCK', 'BROADCAST') NOT NULL,
+    `entity_type` ENUM('PROJECT', 'TASK', 'EXTENSION', 'MEMBER', 'COMMENT', 'ROADMAP', 'MILESTONE', 'USER', 'FILE', 'SYSTEM', 'AUTH') NOT NULL,
     `entity_id` INT UNSIGNED NOT NULL,
-    `description` VARCHAR(500) NOT NULL,
-    `metadata` JSON NULL,
+    `details` TEXT NULL,
+    `ip_address` VARCHAR(45) NULL,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
-    INDEX `idx_logs_project_date` (`project_id`, `created_at`),
-    INDEX `idx_logs_user_date` (`user_id`, `created_at`),
+    INDEX `idx_activity_logs_project_created` (`project_id`, `created_at`),
+    INDEX `idx_activity_logs_user_created` (`user_id`, `created_at`),
+    INDEX `idx_activity_logs_entity` (`entity_type`, `entity_id`),
     CONSTRAINT `fk_logs_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
-    CONSTRAINT `fk_logs_project` FOREIGN KEY (`project_id`) REFERENCES `projects` (`id`) ON DELETE CASCADE
+    CONSTRAINT `fk_logs_project` FOREIGN KEY (`project_id`) REFERENCES `projects` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 11. Bảng project_files: Quản lý tài liệu đính kèm dự án

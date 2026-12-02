@@ -68,7 +68,7 @@ export class MailService {
         subject: '[HTQLCV] Yêu cầu khôi phục mật khẩu tài khoản',
         html: htmlContent,
       });
-      this.logger.log(`Đã gửi email khôi phục mật khẩu thành công tới: ${toEmail}`);
+      this.logger.debug(`Đã gửi email khôi phục mật khẩu thành công tới: ${toEmail}`);
     } catch (error) {
       this.logger.error(`Lỗi khi gửi email qua SMTP: ${(error as Error).message}. Vẫn có thể dùng link debug trên.`);
     }

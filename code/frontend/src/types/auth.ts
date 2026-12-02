@@ -13,6 +13,14 @@ export const UserStatus = {
 
 export type UserStatus = (typeof UserStatus)[keyof typeof UserStatus];
 
+export const Gender = {
+  MALE: 'MALE',
+  FEMALE: 'FEMALE',
+  OTHER: 'OTHER',
+} as const;
+
+export type Gender = (typeof Gender)[keyof typeof Gender];
+
 export interface User {
   id: number;
   email: string;
@@ -21,6 +29,12 @@ export interface User {
   avatarUrl?: string;
   role: UserRole;
   status: UserStatus;
+  department?: string;
+  position?: string;
+  address?: string;
+  dateOfBirth?: string;
+  gender?: Gender;
+  bio?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -63,6 +77,24 @@ export interface UpdateUserPayload {
   phone?: string;
   avatarUrl?: string;
   role?: UserRole;
+  department?: string;
+  position?: string;
+  address?: string;
+  dateOfBirth?: string;
+  gender?: Gender;
+  bio?: string;
+}
+
+export interface UpdateProfilePayload {
+  fullName?: string;
+  phone?: string;
+  avatarUrl?: string;
+  department?: string;
+  position?: string;
+  address?: string;
+  dateOfBirth?: string;
+  gender?: Gender;
+  bio?: string;
 }
 
 export interface QueryUserParams {

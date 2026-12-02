@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Card, Form, Input, Button, Typography, Alert, message } from 'antd';
 import { CheckCircleOutlined, ArrowLeftOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { authService } from '../../services/auth.service';
 
@@ -12,6 +13,7 @@ interface ResetPasswordFormValues {
 }
 
 export const ResetPasswordPage: React.FC = () => {
+  const { t } = useTranslation();
   const [form] = Form.useForm<ResetPasswordFormValues>();
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -37,14 +39,13 @@ export const ResetPasswordPage: React.FC = () => {
         newPassword: values.newPassword,
       });
       setIsSuccess(true);
-      message.success('Đặt lại mật khẩu thành công! Đang chuyển hướng...');
+      message.success(t('auth.reset_password.success_message'));
       setTimeout(() => {
         navigate('/login');
       }, 2000);
     } catch (error: any) {
       setErrorMessage(
-        error.response?.data?.message ||
-          'Không thể đặt lại mật khẩu. Token có thể đã hết hạn hoặc không hợp lệ.',
+        error.response?.data?.message || t('common.messages.network_error'),
       );
     } finally {
       setLoading(false);
@@ -63,10 +64,10 @@ export const ResetPasswordPage: React.FC = () => {
     >
       <div style={{ textAlign: 'center', marginBottom: 24 }}>
         <Title level={3} style={{ marginBottom: 6, color: '#0f172a', fontWeight: 600 }}>
-          Đặt Lại Mật Khẩu
+          {t('auth.reset_password.title')}
         </Title>
         <Text type="secondary" style={{ fontSize: 13, color: '#64748b' }}>
-          Thiết lập mật khẩu an toàn mới cho tài khoản của bạn
+          {t('auth.reset_password.subtitle')}
         </Text>
       </div>
 
@@ -82,8 +83,7 @@ export const ResetPasswordPage: React.FC = () => {
 
       {isSuccess && (
         <Alert
-          message="Đặt lại mật khẩu thành công!"
-          description="Hệ thống đang chuyển hướng bạn về trang Đăng nhập..."
+          message={t('auth.reset_password.success_message')}
           type="success"
           showIcon
           style={{ marginBottom: 16, borderRadius: 6 }}
@@ -103,40 +103,39 @@ export const ResetPasswordPage: React.FC = () => {
         form={form}
         layout="vertical"
         onFinish={handleFinish}
-        requiredMark={false}
       >
         <Form.Item
-          label={<span style={{ fontWeight: 500, color: '#334155' }}>Mật khẩu mới</span>}
+          label={<span style={{ fontWeight: 500, color: '#334155' }}>{t('auth.reset_password.new_password_label')}</span>}
           name="newPassword"
           rules={[
-            { required: true, message: 'Vui lòng nhập mật khẩu mới' },
-            { min: 6, message: 'Mật khẩu phải từ 6 ký tự trở lên' },
+            { required: true, message: t('auth.reset_password.validation.password_required') },
+            { min: 6, message: t('auth.reset_password.validation.password_min') },
           ]}
         >
           <Input.Password
-            placeholder="Tối thiểu 6 ký tự"
+            placeholder={t('auth.reset_password.new_password_placeholder')}
             size="large"
           />
         </Form.Item>
 
         <Form.Item
-          label={<span style={{ fontWeight: 500, color: '#334155' }}>Xác nhận mật khẩu mới</span>}
+          label={<span style={{ fontWeight: 500, color: '#334155' }}>{t('auth.reset_password.confirm_password_label')}</span>}
           name="confirmPassword"
           dependencies={['newPassword']}
           rules={[
-            { required: true, message: 'Vui lòng xác nhận lại mật khẩu' },
+            { required: true, message: t('auth.reset_password.validation.confirm_required') },
             ({ getFieldValue }) => ({
               validator(_, value) {
                 if (!value || getFieldValue('newPassword') === value) {
                   return Promise.resolve();
                 }
-                return Promise.reject(new Error('Mật khẩu xác nhận không trùng khớp!'));
+                return Promise.reject(new Error(t('auth.reset_password.validation.password_mismatch')));
               },
             }),
           ]}
         >
           <Input.Password
-            placeholder="Nhập lại mật khẩu mới"
+            placeholder={t('auth.reset_password.confirm_password_placeholder')}
             size="large"
           />
         </Form.Item>
@@ -152,7 +151,7 @@ export const ResetPasswordPage: React.FC = () => {
             disabled={isSuccess}
             style={{ fontWeight: 500, height: 42 }}
           >
-            Lưu mật khẩu mới
+            {t('auth.reset_password.submit_button')}
           </Button>
         </Form.Item>
 
@@ -163,7 +162,7 @@ export const ResetPasswordPage: React.FC = () => {
             onClick={() => navigate('/login')}
             style={{ fontSize: 13 }}
           >
-            Quay lại trang Đăng nhập
+            {t('auth.reset_password.back_to_login')}
           </Button>
         </div>
       </Form>

@@ -1,0 +1,41 @@
+export const nav = {
+  dashboard: 'Tổng quan',
+  home: 'Trang chủ',
+  projects: 'Dự án',
+  groups: {
+    overview: 'TỔNG QUAN',
+    management: 'QUẢN LÝ',
+    workspace: 'WORKSPACE',
+    reports_and_system: 'BÁO CÁO & HỆ THỐNG',
+    analytics_and_system: 'PHÂN TÍCH & HỆ THỐNG',
+    system: 'HỆ THỐNG',
+  },
+  items: {
+    dashboard: 'Tổng quan',
+    users: 'Người dùng',
+    members: 'Thành viên',
+    projects: 'Dự án',
+    my_projects: 'Dự án của tôi',
+    tasks: 'Công việc',
+    my_tasks: 'Công việc của tôi',
+    roadmap: 'Lộ trình',
+    extensions: 'Yêu cầu gia hạn',
+    my_extensions: 'Yêu cầu gia hạn của tôi',
+    reports: 'Báo cáo thống kê',
+    notifications: 'Thông báo',
+    activities: 'Nhật ký hoạt động',
+  },
+  header: {
+    search_placeholder: 'Tìm kiếm dự án, công việc...',
+    brand_subtitle: 'Project & Task Management',
+  },
+  user_menu: {
+    profile: 'Hồ sơ cá nhân',
+    notifications: 'Thông báo cá nhân',
+    change_password: 'Đặt lại mật khẩu',
+    logout: 'Đăng xuất',
+  },
+  footer: {
+    version: 'Phiên bản 1.0.0',
+  },
+};

@@ -24,9 +24,11 @@ Tuyệt đối KHÔNG thiết kế theo phong cách:
   * Không nhồi nhét icon `prefix` trang trí bên trong các ô nhập liệu chuẩn (Họ tên, SĐT, Email, Password...).
   * Không chèn icon màu sắc sặc sỡ phía trước tiêu đề Card, Modal, Section.
   * Không chèn icon trang trí vào các Tag vai trò (`<CrownOutlined />`, `<UserOutlined />`).
-  * Không để xuất hiện chữ `(option)` / `(Tùy chọn)` trên Form. Mọi `<Form>` phải đặt `requiredMark={false}`.
+  * Không để xuất hiện chữ `(option)` / `(Tùy chọn)` trên Form. Các trường bắt buộc điền phải có dấu sao đỏ `*` rõ ràng (không dùng `requiredMark={false}` vì sẽ làm mất dấu sao đỏ).
   * Không tạo các nút thừa thãi gây rối thị giác: nút "Làm mới" (refresh) tràn lan, nút "Khôi phục ban đầu" (reset), nút "Quay lại hồ sơ".
   * Không hiển thị ID kỹ thuật thô (`#id`, mã task, mã tài khoản). Cột thời hạn task chỉ hiển thị hạn hoàn thành (`dueDate`).
+  * Không render tên hoặc thông tin người dùng trùng lặp cạnh `<UserAvatar />`: Component `<UserAvatar>` mặc định tự render Avatar + Họ tên (`showName=true`) + Subtitle. Tuyệt đối không đặt thêm `<Text>`, `<span>` tên cạnh `<UserAvatar>` trừ phi đã truyền `showName={false}`.
+  * Không để chữ trong cột bảng bị rớt dòng từng ký tự theo chiều dọc (`vertical text wrapping`). Cột danh tính (User, Member, Actor) phải có độ rộng tối thiểu 200px - 240px.
 
 ---
 
@@ -133,13 +135,34 @@ Tables phải ưu tiên khả năng đọc dữ liệu.
 - Cột thời hạn Task: Chỉ hiển thị ngày/giờ kết thúc (`dueDate`).
 - Ẩn hoàn toàn cột hoặc nhãn mã task (`#TASK-xxx`) kỹ thuật.
 
-Không để text bị wrap từng ký tự.
+Không để text bị wrap từng ký tự theo chiều dọc.
+
+### Quy tắc hiển thị danh tính (Avatar & Họ tên) trong Table:
+- Component `<UserAvatar>` mặc định đã tự động hiển thị cả Avatar ảnh đại diện, họ tên (`fullName`) và phụ đề chức vụ/email (`subtitle`) với `nowrap`, `ellipsis` và khoảng cách chuẩn.
+- **TUYỆT ĐỐI CẤM**:
+  * Cấm bọc `<Space><UserAvatar fullName={name} /><Text>{name}</Text></Space>` hoặc `<Space><UserAvatar fullName={name} /><div><Text>{name}</Text><Text>{email}</Text></div></Space>`. Lỗi này làm lặp lại tên người dùng 2 lần, chiếm hết chiều rộng cột và khiến phần text thứ hai bị ép về 0px, dẫn đến **chữ bị rớt dòng từng ký tự theo chiều dọc** (như `N-g-u-y-ễ-n...`).
+- **Cách hiển thị CHUẨN trong cột Table**:
+  * **Cách 1 (Khuyên dùng - Render tự động qua UserAvatar)**:
+    ```tsx
+    render: (_: any, record: YourItem) => (
+      <UserAvatar
+        fullName={record.user?.fullName || 'Hệ thống'}
+        avatarUrl={record.user?.avatarUrl}
+        subtitle={record.user?.email}
+        role={record.user?.role}
+        size="small"
+      />
+    )
+    ```
+    Cột này phải đặt `width: 200` đến `width: 240`.
+  * **Cách 2 (Khi bắt buộc custom layout phức tạp bên ngoài)**:
+    BẮT BUỘC phải truyền `showName={false}` vào `<UserAvatar showName={false} size={...} />`.
 
 ---
 
 ## 9. Forms & Inputs
 
-- Mọi `<Form>` Ant Design phải cấu hình `requiredMark={false}` để triệt tiêu dòng `(option)` / `(Tùy chọn)`.
+- Các trường bắt buộc điền phải có dấu sao đỏ `*` rõ ràng. Không để xuất hiện dòng `(option)` / `(Tùy chọn)`. Không dùng `requiredMark={false}` vì sẽ ẩn mất dấu sao đỏ của các trường bắt buộc.
 - Các trường nhập liệu cơ bản (Họ tên, Số điện thoại, Email, Mật khẩu...) **không dùng prefix icon** trang trí.
 - Bỏ các nút "Khôi phục ban đầu" (reset) thừa thãi, chỉ giữ các action cần thiết (Lưu, Hủy).
 
@@ -214,3 +237,4 @@ Agent phải:
 4. Đảm bảo Form không có `(option)` / `(Tùy chọn)`.
 5. Đảm bảo Input không có icon trang trí AI.
 6. Kiểm tra visual consistency với các page khác.
+7. Đảm bảo Table columns không có lỗi lặp lại text bên cạnh `<UserAvatar>` và không có bất kỳ cột nào bị rớt dòng từng ký tự theo chiều dọc.

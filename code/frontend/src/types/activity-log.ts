@@ -6,6 +6,10 @@ export const ActivityAction = {
   ASSIGN: 'ASSIGN',
   APPROVE: 'APPROVE',
   REJECT: 'REJECT',
+  LOGIN: 'LOGIN',
+  LOCK: 'LOCK',
+  UNLOCK: 'UNLOCK',
+  BROADCAST: 'BROADCAST',
 } as const;
 
 export type ActivityAction =
@@ -21,6 +25,8 @@ export const ActivityEntityType = {
   MILESTONE: 'MILESTONE',
   USER: 'USER',
   FILE: 'FILE',
+  SYSTEM: 'SYSTEM',
+  AUTH: 'AUTH',
 } as const;
 
 export type ActivityEntityType =
@@ -68,4 +74,8 @@ export interface QueryActivityLogParams {
   userId?: number;
   action?: ActivityAction;
   entityType?: ActivityEntityType;
+  search?: string;
+  startDate?: string;
+  endDate?: string;
+  scope?: string;
 }

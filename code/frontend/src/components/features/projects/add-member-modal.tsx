@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, Form, Select, Tag, Typography, message } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { projectService } from '../../../services/project.service';
 import { userService } from '../../../services/user.service';
 import {
@@ -25,6 +26,7 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
   projectId,
   existingMemberUserIds,
 }) => {
+  const { t } = useTranslation();
   const [form] = Form.useForm<AddProjectMemberPayload>();
   const [loading, setLoading] = useState(false);
   const [availableUsers, setAvailableUsers] = useState<User[]>([]);
@@ -50,13 +52,13 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
           setAvailableUsers(filtered);
         })
         .catch(() => {
-          message.error('Không thể tải danh sách nhân sự');
+          message.error(t('common.error_occurred'));
         })
         .finally(() => {
           setFetchingUsers(false);
         });
     }
-  }, [open, existingMemberUserIds, form]);
+  }, [open, existingMemberUserIds, form, t]);
 
   const handleSubmit = async (values: AddProjectMemberPayload) => {
     setLoading(true);
@@ -71,13 +73,11 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
         userId: values.userId,
         roleInProject: autoRole,
       });
-      message.success(
-        `Thêm thành viên thành công! Đã tự động phân cấp vai trò: ${autoRole}`,
-      );
+      message.success(t('projects.members_tab.add_success'));
       onSuccess();
     } catch (error: any) {
       message.error(
-        error.response?.data?.message || 'Có lỗi xảy ra khi thêm thành viên',
+        error.response?.data?.message || t('common.error_occurred'),
       );
     } finally {
       setLoading(false);
@@ -86,12 +86,12 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
 
   return (
     <Modal
-      title="Phân Bổ Thành Viên Vào Dự Án"
+      title={t('projects.members_tab.add_modal_title')}
       open={open}
       onCancel={onCancel}
       onOk={() => form.submit()}
-      okText="Thêm Vào Dự Án"
-      cancelText="Hủy"
+      okText={t('projects.members_tab.add_member_btn')}
+      cancelText={t('common.cancel')}
       confirmLoading={loading}
       width={480}
       destroyOnClose
@@ -103,12 +103,12 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
         style={{ marginTop: 16 }}
       >
         <Form.Item
-          label="Chọn nhân sự"
+          label={t('projects.members_tab.select_user_label')}
           name="userId"
-          rules={[{ required: true, message: 'Vui lòng chọn nhân sự' }]}
+          rules={[{ required: true, message: t('projects.members_tab.select_user_placeholder') }]}
         >
           <Select
-            placeholder="Tìm kiếm theo họ tên hoặc email..."
+            placeholder={t('projects.members_tab.select_user_placeholder')}
             loading={fetchingUsers}
             showSearch
             optionFilterProp="label"
@@ -132,20 +132,22 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
               marginTop: 4,
             }}
           >
-            <Text style={{ fontSize: 13, color: '#475569' }}>Vai trò trong dự án:</Text>
+            <Text style={{ fontSize: 13, color: '#475569' }}>
+              {t('projects.members_tab.project_role_label')}
+            </Text>
             {selectedUser.role === UserRole.PM ? (
               <Tag
                 color="gold"
                 style={{ fontWeight: 600, margin: 0 }}
               >
-                Trưởng nhóm
+                {t('projects.members_tab.lead_role')}
               </Tag>
             ) : (
               <Tag
                 color="blue"
                 style={{ fontWeight: 600, margin: 0 }}
               >
-                Thành viên
+                {t('projects.members_tab.member_role')}
               </Tag>
             )}
           </div>

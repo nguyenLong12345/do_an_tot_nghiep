@@ -25,8 +25,8 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import type { Request, Response } from 'express';
-import { join, extname } from 'path';
-import * as fs from 'fs';
+import { join } from 'path';
+import { ensureUploadDir, generateUniqueFilename } from '../../common/utils/upload.util';
 import { ProjectFilesService } from './project-files.service';
 import { ProjectFile } from './entities/project-file.entity';
 import { QueryProjectFileDto } from './dto/query-project-file.dto';
@@ -73,23 +73,22 @@ export class ProjectFilesController {
           cb: (error: Error | null, destination: string) => void,
         ) => {
           const uploadPath = join(process.cwd(), 'uploads', 'projects');
-          if (!fs.existsSync(uploadPath)) {
-            fs.mkdirSync(uploadPath, { recursive: true });
-          }
-          cb(null, uploadPath);
+          cb(null, ensureUploadDir(uploadPath));
         },
         filename: (
           req: Request,
           file: Express.Multer.File,
           cb: (error: Error | null, filename: string) => void,
         ) => {
-          const uniqueSuffix =
-            Date.now() +
-            '-' +
-            Math.round(Math.random() * SYSTEM_CONSTANTS.AVATAR_RANDOM_SUFFIX_MAX);
-          const ext = extname(file.originalname).toLowerCase();
           const projectId = req.params?.projectId || 'unknown';
-          cb(null, `proj-${projectId}-${uniqueSuffix}${ext}`);
+          cb(
+            null,
+            generateUniqueFilename(
+              `proj-${projectId}`,
+              file.originalname,
+              SYSTEM_CONSTANTS.AVATAR_RANDOM_SUFFIX_MAX,
+            ),
+          );
         },
       }),
       limits: { fileSize: FILE_UPLOAD_CONFIG.MAX_FILE_SIZE },

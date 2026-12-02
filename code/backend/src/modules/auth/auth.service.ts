@@ -2,7 +2,6 @@ import {
   Injectable,
   UnauthorizedException,
   BadRequestException,
-  Logger,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
@@ -17,7 +16,10 @@ import { User } from '../users/entities/user.entity';
 import {
   SYSTEM_CONSTANTS,
   UserStatus,
+  ActivityAction,
+  ActivityEntityType,
 } from '../../common/constants/system.constant';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 
 export interface LoginResult {
   accessToken: string;
@@ -26,12 +28,11 @@ export interface LoginResult {
 
 @Injectable()
 export class AuthService {
-  private readonly logger = new Logger(AuthService.name);
-
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly mailService: MailService,
+    private readonly activityLogsService: ActivityLogsService,
   ) {}
 
   async login(loginDto: LoginDto): Promise<LoginResult> {
@@ -64,6 +65,15 @@ export class AuthService {
     };
 
     const accessToken = await this.jwtService.signAsync(payload);
+
+    // Ghi nhật ký kiểm toán đăng nhập
+    await this.activityLogsService.log({
+      userId: user.id,
+      action: ActivityAction.LOGIN,
+      entityType: ActivityEntityType.AUTH,
+      entityId: user.id,
+      details: 'Đăng nhập hệ thống thành công',
+    });
 
     // Xóa trường nhạy cảm trước khi trả về
     const cleanUser = await this.usersService.findOne(user.id);
@@ -162,6 +172,14 @@ export class AuthService {
     );
 
     await this.usersService.updatePassword(userId, newHashedPassword);
+
+    await this.activityLogsService.log({
+      userId,
+      action: ActivityAction.UPDATE,
+      entityType: ActivityEntityType.AUTH,
+      entityId: userId,
+      details: 'Thay đổi mật khẩu tài khoản thành công',
+    });
 
     return {
       message: 'Đổi mật khẩu thành công.',

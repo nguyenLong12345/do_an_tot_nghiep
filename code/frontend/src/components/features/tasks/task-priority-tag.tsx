@@ -6,6 +6,7 @@ import {
   MinusOutlined,
   ArrowDownOutlined,
 } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
 import { TaskPriority } from '../../../types/task';
 
 interface TaskPriorityTagProps {
@@ -14,7 +15,7 @@ interface TaskPriorityTagProps {
 }
 
 interface PriorityConfig {
-  label: string;
+  key: string;
   color: string;
   bg: string;
   border: string;
@@ -23,28 +24,28 @@ interface PriorityConfig {
 
 const priorityConfigMap: Record<TaskPriority, PriorityConfig> = {
   [TaskPriority.URGENT]: {
-    label: 'Khẩn cấp',
+    key: 'common.priority.urgent',
     color: '#dc2626',
     bg: '#fef2f2',
     border: '#fecaca',
     icon: <FireOutlined />,
   },
   [TaskPriority.HIGH]: {
-    label: 'Cao',
+    key: 'common.priority.high',
     color: '#ea580c',
     bg: '#fff7ed',
     border: '#ffedd5',
     icon: <ArrowUpOutlined />,
   },
   [TaskPriority.MEDIUM]: {
-    label: 'Trung bình',
+    key: 'common.priority.medium',
     color: '#2563eb',
     bg: '#eff6ff',
     border: '#dbeafe',
     icon: <MinusOutlined />,
   },
   [TaskPriority.LOW]: {
-    label: 'Thấp',
+    key: 'common.priority.low',
     color: '#475569',
     bg: '#f8fafc',
     border: '#e2e8f0',
@@ -56,14 +57,14 @@ export const TaskPriorityTag: React.FC<TaskPriorityTagProps> = ({
   priority,
   showIcon = true,
 }) => {
-  const config =
-    priorityConfigMap[priority as TaskPriority] || {
-      label: priority,
-      color: '#475569',
-      bg: '#f8fafc',
-      border: '#e2e8f0',
-      icon: null,
-    };
+  const { t } = useTranslation();
+  const config = priorityConfigMap[priority as TaskPriority];
+
+  const label = config ? t(config.key) : priority;
+  const color = config ? config.color : '#475569';
+  const bg = config ? config.bg : '#f8fafc';
+  const border = config ? config.border : '#e2e8f0';
+  const icon = config ? config.icon : null;
 
   return (
     <Tag
@@ -73,17 +74,17 @@ export const TaskPriorityTag: React.FC<TaskPriorityTagProps> = ({
         fontSize: 11,
         fontWeight: 600,
         border: '1px solid',
-        borderColor: config.border,
-        backgroundColor: config.bg,
-        color: config.color,
+        borderColor: border,
+        backgroundColor: bg,
+        color: color,
         display: 'inline-flex',
         alignItems: 'center',
         gap: 4,
         margin: 0,
       }}
     >
-      {showIcon && config.icon}
-      <span>{config.label}</span>
+      {showIcon && icon}
+      <span>{label}</span>
     </Tag>
   );
 };

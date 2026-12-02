@@ -15,9 +15,15 @@ import { ProjectMember } from '../project-members/entities/project-member.entity
 import { QueryProjectFileDto } from './dto/query-project-file.dto';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import {
+  ActivityAction,
+  ActivityEntityType,
+  NotificationType,
   ProjectMemberRole,
+  ReferenceType,
   UserRole,
 } from '../../common/constants/system.constant';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 export interface ProjectAccessContext {
   project: Project;
@@ -31,6 +37,8 @@ export interface FileDownloadResult {
   absolutePath: string;
 }
 
+const BYTES_PER_KB = 1024;
+
 @Injectable()
 export class ProjectFilesService {
   private readonly logger = new Logger(ProjectFilesService.name);
@@ -42,6 +50,8 @@ export class ProjectFilesService {
     private readonly projectRepository: Repository<Project>,
     @InjectRepository(ProjectMember)
     private readonly memberRepository: Repository<ProjectMember>,
+    private readonly activityLogsService: ActivityLogsService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   private async checkProjectAccess(
@@ -133,9 +143,32 @@ export class ProjectFilesService {
     });
 
     const saved = await this.fileRepository.save(newFile);
-    this.logger.log(
-      `Đã tải lên tệp tài liệu #${saved.id} (${saved.fileName}) vào dự án #${projectId} bởi người dùng #${currentUser.id}`,
-    );
+
+    await this.activityLogsService.log({
+      userId: currentUser.id,
+      projectId,
+      action: ActivityAction.CREATE,
+      entityType: ActivityEntityType.FILE,
+      entityId: saved.id,
+      details: `Tải lên tệp tài liệu "${saved.fileName}" (${Math.round(saved.fileSize / BYTES_PER_KB)} KB)`,
+    });
+
+    // Gửi thông báo cho các thành viên trong dự án về tệp tài liệu mới
+    const members = await this.memberRepository.find({
+      where: { projectId },
+    });
+    for (const member of members) {
+      if (member.userId !== currentUser.id) {
+        await this.notificationsService.create({
+          userId: member.userId,
+          title: 'Tài liệu mới trong dự án',
+          content: `${currentUser.fullName} vừa tải lên tệp tài liệu "${saved.fileName}"`,
+          type: NotificationType.FILE_UPLOADED,
+          referenceType: ReferenceType.PROJECT,
+          referenceId: projectId,
+        });
+      }
+    }
 
     const fileWithUploader = await this.fileRepository.findOne({
       where: { id: saved.id },
@@ -212,6 +245,15 @@ export class ProjectFilesService {
 
     await this.fileRepository.remove(fileRecord);
 
+    await this.activityLogsService.log({
+      userId: currentUser.id,
+      projectId,
+      action: ActivityAction.DELETE,
+      entityType: ActivityEntityType.FILE,
+      entityId: fileId,
+      details: `Xóa tệp tài liệu "${fileRecord.fileName}"`,
+    });
+
     const absolutePath = join(
       process.cwd(),
       'uploads',
@@ -229,9 +271,5 @@ export class ProjectFilesService {
         );
       }
     }
-
-    this.logger.log(
-      `Đã xóa tệp tài liệu #${fileId} (${fileRecord.fileName}) khỏi dự án #${projectId} bởi người dùng #${currentUser.id}`,
-    );
   }
 }

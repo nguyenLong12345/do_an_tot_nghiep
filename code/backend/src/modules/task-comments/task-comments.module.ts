@@ -6,9 +6,14 @@ import { ProjectMember } from '../project-members/entities/project-member.entity
 import { TaskCommentsService } from './task-comments.service';
 import { TaskCommentsController } from './task-comments.controller';
 
+import { NotificationsModule } from '../notifications/notifications.module';
+import { ActivityLogsModule } from '../activity-logs/activity-logs.module';
+
 @Module({
   imports: [
     TypeOrmModule.forFeature([TaskComment, Task, ProjectMember]),
+    NotificationsModule,
+    ActivityLogsModule,
   ],
   controllers: [TaskCommentsController],
   providers: [TaskCommentsService],

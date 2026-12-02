@@ -14,6 +14,10 @@ import { TasksPage } from '../pages/tasks/tasks-page';
 import { ProfilePage } from '../pages/profile/profile-page';
 import { NotificationsPage } from '../pages/notifications/notifications-page';
 import { ChangePasswordPage } from '../pages/profile/change-password-page';
+import { ReportsPage } from '../pages/reports/reports-page';
+import { DeadlineExtensionsPage } from '../pages/extensions/deadline-extensions-page';
+import { ActivityLogsPage } from '../pages/activities/activity-logs-page';
+import { RoadmapOverviewPage } from '../pages/roadmap/roadmap-overview-page';
 import { UserRole } from '../types/auth';
 
 export const AppRoutes: React.FC = () => {
@@ -33,12 +37,16 @@ export const AppRoutes: React.FC = () => {
           <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/projects/:id" element={<ProjectDetailPage />} />
           <Route path="/tasks" element={<TasksPage />} />
+          <Route path="/roadmap" element={<RoadmapOverviewPage />} />
+          <Route path="/extensions" element={<DeadlineExtensionsPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/change-password" element={<ChangePasswordPage />} />
           
-          {/* Admin Only Route */}
-          <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN]} />}>
+          {/* Admin & PM Routes */}
+          <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.PM]} />}>
+            <Route path="/reports" element={<ReportsPage />} />
+            <Route path="/activities" element={<ActivityLogsPage />} />
             <Route path="/users" element={<UserManagementPage />} />
           </Route>
 

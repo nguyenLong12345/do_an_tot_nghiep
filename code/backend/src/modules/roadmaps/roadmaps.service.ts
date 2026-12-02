@@ -3,7 +3,6 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
-  Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -13,12 +12,15 @@ import { ProjectMember } from '../project-members/entities/project-member.entity
 import { CreateRoadmapDto } from './dto/create-roadmap.dto';
 import { UpdateRoadmapDto } from './dto/update-roadmap.dto';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
-import { UserRole } from '../../common/constants/system.constant';
+import {
+  ActivityAction,
+  ActivityEntityType,
+  UserRole,
+} from '../../common/constants/system.constant';
+import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 
 @Injectable()
 export class RoadmapsService {
-  private readonly logger = new Logger(RoadmapsService.name);
-
   constructor(
     @InjectRepository(Roadmap)
     private readonly roadmapRepository: Repository<Roadmap>,
@@ -26,6 +28,7 @@ export class RoadmapsService {
     private readonly projectRepository: Repository<Project>,
     @InjectRepository(ProjectMember)
     private readonly memberRepository: Repository<ProjectMember>,
+    private readonly activityLogsService: ActivityLogsService,
   ) {}
 
   private async checkProjectAccess(
@@ -106,7 +109,16 @@ export class RoadmapsService {
     });
 
     const saved = await this.roadmapRepository.save(roadmap);
-    this.logger.log(`Tạo mới giai đoạn lộ trình #${saved.id} ("${saved.title}") cho dự án #${projectId}`);
+
+    await this.activityLogsService.log({
+      userId: currentUser.id,
+      projectId,
+      action: ActivityAction.CREATE,
+      entityType: ActivityEntityType.ROADMAP,
+      entityId: saved.id,
+      details: `Tạo mới giai đoạn lộ trình "${saved.title}"`,
+    });
+
     return saved;
   }
 
@@ -134,7 +146,16 @@ export class RoadmapsService {
 
     Object.assign(roadmap, dto);
     const updated = await this.roadmapRepository.save(roadmap);
-    this.logger.log(`Cập nhật giai đoạn lộ trình #${id} ("${updated.title}")`);
+
+    await this.activityLogsService.log({
+      userId: currentUser.id,
+      projectId: roadmap.projectId,
+      action: ActivityAction.UPDATE,
+      entityType: ActivityEntityType.ROADMAP,
+      entityId: updated.id,
+      details: `Cập nhật giai đoạn lộ trình "${updated.title}"`,
+    });
+
     return updated;
   }
 
@@ -149,7 +170,15 @@ export class RoadmapsService {
 
     await this.checkProjectAccess(roadmap.projectId, currentUser, true);
 
+    await this.activityLogsService.log({
+      userId: currentUser.id,
+      projectId: roadmap.projectId,
+      action: ActivityAction.DELETE,
+      entityType: ActivityEntityType.ROADMAP,
+      entityId: id,
+      details: `Xóa giai đoạn lộ trình "${roadmap.title}"`,
+    });
+
     await this.roadmapRepository.remove(roadmap);
-    this.logger.log(`Xóa giai đoạn lộ trình #${id} ("${roadmap.title}")`);
   }
 }

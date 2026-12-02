@@ -83,6 +83,32 @@ export class TasksController {
     return this.tasksService.create(projectId, createTaskDto, currentUser);
   }
 
+  @Get('tasks/my-new-tasks')
+  @Roles(UserRole.ADMIN, UserRole.PM, UserRole.MEMBER)
+  @ApiOperation({
+    summary:
+      'Lấy danh sách các công việc mới được phân công mà người dùng chưa đọc/chưa xác nhận',
+  })
+  @ApiResponse({ status: 200, description: 'Danh sách công việc mới' })
+  async getMyNewTasks(
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ): Promise<Task[]> {
+    return this.tasksService.findMyNewTasks(currentUser.id);
+  }
+
+  @Patch('tasks/my-new-tasks/acknowledge')
+  @Roles(UserRole.ADMIN, UserRole.PM, UserRole.MEMBER)
+  @ApiOperation({
+    summary: 'Xác nhận đã xem danh sách công việc mới',
+  })
+  @ApiResponse({ status: 200, description: 'Xác nhận thành công' })
+  async acknowledgeNewTasks(
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Body('taskIds') taskIds?: number[],
+  ): Promise<{ success: boolean; affected: number }> {
+    return this.tasksService.acknowledgeNewTasks(currentUser.id, taskIds);
+  }
+
   @Get('tasks/:id')
   @Roles(UserRole.ADMIN, UserRole.PM, UserRole.MEMBER)
   @ApiOperation({ summary: 'Xem chi tiết thông tin một công việc' })
